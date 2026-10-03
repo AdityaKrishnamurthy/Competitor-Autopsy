@@ -60,3 +60,23 @@ Starter kit prepared; application implementation has not yet been verified.
   - None.
 - Next plan recommendation:
   - Proceed to Plan 003: Mock Research Provider.
+
+### Plan 003 — Mock Research Provider
+- Date: 2026-10-29
+- Files changed:
+  - `src/core/MockResearchProvider.ts`
+  - `tests/003-mock-research-provider.test.ts`
+- Commands run:
+  - `npm test` (`vitest run`, 3 test files passed, 16 tests total passed in 679ms)
+- Test/build results:
+  - `tests/003-mock-research-provider.test.ts`:
+    - T04 & T15: returns repeatable, deterministic offline mock results with stable IDs (passed)
+    - T05: fixture contains duplicate source for normalization testing (passed)
+    - T06: handles simulated source timeout and preserves partial results (passed)
+    - T09: fixture intentionally omits pricing signals for Competitor 3 to model unknown information (passed)
+- Acceptance criteria met:
+  - Repeatable offline runs with deterministic mock fixtures; partial failures preserve evidence; fictional data is explicitly labeled (`provider: 'mock'`, `.fictional.test`); at least 6 evidence cards across 3 competitors; seeded duplicate source and simulated source failure ready for normalization.
+- Known issues:
+  - None.
+- Next plan recommendation:
+  - Proceed to Plan 004: Evidence Normalization.
