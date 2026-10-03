@@ -1,0 +1,2 @@
+# Plan 009 — Optional Live Research
+Only after Plans 001–008 pass. Ask user which approved search provider to use. Keep credentials server-side; add placeholder-only `.env.example`; implement timeouts, bounded retries, result caps, rate-limit errors, URL and redirect validation. Unit tests mock provider responses. Clearly label live vs mock mode. No exhaustive coverage claims or access-control bypass.
