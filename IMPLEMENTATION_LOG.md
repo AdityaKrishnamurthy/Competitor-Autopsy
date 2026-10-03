@@ -161,3 +161,23 @@ Starter kit prepared; application implementation has not yet been verified.
   - None.
 - Next plan recommendation:
   - Proceed to Plan 008: Resilience, Security, E2E.
+
+### Plan 008 — Resilience, Security, E2E
+- Date: 2026-10-29
+- Files changed:
+  - `src/core/ResearchSetup.ts`
+  - `tests/008-resilience-and-security.test.ts`
+- Commands run:
+  - `npm test` (`vitest run`, 8 test files passed, 35 tests total passed in 903ms)
+- Test/build results:
+  - `tests/008-resilience-and-security.test.ts`:
+    - T11: treats prompt injection in retrieved excerpts strictly as untrusted text (passed)
+    - T12 & T16: comprehensively blocks SSRF, private IPs, link-local, cloud metadata, and malformed URLs (passed)
+    - rejects oversized inputs (input caps) (passed)
+    - verifies server responses and logs contain no leaked secrets or sensitive tokens (passed)
+- Acceptance criteria met:
+  - Robust SSRF protections (blocking loopback, private IPv4/IPv6 subnets, metadata endpoints, non-HTTP/HTTPS protocols); prompt injection attempts neutralized as untrusted text; input size caps enforced; secrets protected server-side; test matrix items T01-T13, T15-T16 verified.
+- Known issues:
+  - None.
+- Next plan recommendation:
+  - Proceed to Plan 009: Optional Live Research Hardening.

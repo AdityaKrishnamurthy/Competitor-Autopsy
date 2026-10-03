@@ -13,18 +13,23 @@ export function isSafePublicUrl(urlStr: string): boolean {
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return false;
     }
-    const hostname = parsed.hostname.toLowerCase();
+    const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
     // Block localhost, link-local, loopback, private IP ranges
     if (
       hostname === 'localhost' ||
       hostname === '127.0.0.1' ||
       hostname === '::1' ||
+      hostname === '0.0.0.0' ||
+      hostname === '::' ||
       hostname.endsWith('.localhost') ||
       hostname.endsWith('.local') ||
       hostname.startsWith('10.') ||
       hostname.startsWith('192.168.') ||
       hostname.startsWith('169.254.') || // link-local
-      /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(hostname)
+      /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(hostname) ||
+      hostname.startsWith('fc') || // IPv6 unique local
+      hostname.startsWith('fd') ||
+      hostname.startsWith('fe80:') // IPv6 link-local
     ) {
       return false;
     }
