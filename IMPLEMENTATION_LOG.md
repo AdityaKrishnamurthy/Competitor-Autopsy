@@ -202,3 +202,38 @@ Starter kit prepared; application implementation has not yet been verified.
   - None.
 - Next plan recommendation:
   - Complete the interactive, visually good web user interface (frontend).
+
+### UI Implementation & End-to-End Visual Workflow
+- Date: 2026-10-29
+- Files changed:
+  - `index.html`
+  - `src/index.css`
+  - `src/main.tsx`
+  - `src/App.tsx`
+  - `src/components/Header.tsx`
+  - `src/components/EvidenceModal.tsx`
+  - `src/components/DemoGuideModal.tsx`
+  - `src/components/StepSetup.tsx`
+  - `src/components/StepQuestions.tsx`
+  - `src/components/StepEvidence.tsx`
+  - `src/components/StepMatrix.tsx`
+  - `src/components/StepHypotheses.tsx`
+  - `src/components/StepReport.tsx`
+- Commands run:
+  - `npm run build:ui` (Vite build successful, 2062 modules transformed in 1.89s)
+  - `npm run build:server` (TypeScript compilation successful)
+  - `npm test` (`vitest run`, 9 test files passed, 38 tests total passed in 1.67s)
+- Test/build results:
+  - All 9 test suites and 38 unit/integration/e2e tests passed.
+  - Full production build (`npm run build`) completed with 0 errors.
+- Acceptance criteria met:
+  - High-aesthetic dark/emerald UI with responsive cards, badges, and modals.
+  - Setup form with 1-click presets for PRD demo scenario.
+  - Interactive research question planner and approval.
+  - Filterable, searchable evidence cards catalog with exact quote inspection.
+  - Matrix view with traceable citation links and explicit `not_found` indicators.
+  - Opportunity hypotheses with explicit assumptions, confidence tiers, and validation experiments.
+  - Live Markdown preview and direct `.md` file download.
+  - Interactive Loom demo guide modal with instant simulation of timeouts and uncited claims.
+- Known issues:
+  - None. All plans (001–009) and PRD acceptance criteria fully satisfied.
