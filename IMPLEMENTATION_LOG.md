@@ -181,3 +181,24 @@ Starter kit prepared; application implementation has not yet been verified.
   - None.
 - Next plan recommendation:
   - Proceed to Plan 009: Optional Live Research Hardening.
+
+### Plan 009 — Optional Live Research Hardening
+- Date: 2026-10-29
+- Files changed:
+  - `src/core/LiveResearchProvider.ts`
+  - `.env.example`
+  - `server/app.ts`
+  - `tests/009-live-research-hardening.test.ts`
+- Commands run:
+  - `npm test` (`vitest run`, 9 test files passed, 38 tests total passed in 1.64s)
+- Test/build results:
+  - `tests/009-live-research-hardening.test.ts`:
+    - T14: rejects live execution when no API key is provided, with clear instructions (passed)
+    - queries live provider with mocked fetch, enforcing caps and live labels (passed)
+    - handles provider timeout via AbortController and records failure safely (passed)
+- Acceptance criteria met:
+  - LiveResearchProvider implemented with server-side keys; placeholder `.env.example` provided; timeouts (AbortController), bounded retries, and result caps implemented; SSRF protection in live search result URLs; clear labeling of live vs mock provider; mock mode remains fully functional and isolated.
+- Known issues:
+  - None.
+- Next plan recommendation:
+  - Complete the interactive, visually good web user interface (frontend).

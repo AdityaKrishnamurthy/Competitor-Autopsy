@@ -3,6 +3,7 @@ import cors from 'cors';
 import { ResearchSetup } from '../src/core/ResearchSetup.js';
 import { QuestionPlanner } from '../src/core/QuestionPlanner.js';
 import { MockResearchProvider } from '../src/core/MockResearchProvider.js';
+import { LiveResearchProvider } from '../src/core/LiveResearchProvider.js';
 import { EvidenceNormalizer } from '../src/core/EvidenceNormalizer.js';
 import { ComparisonBuilder } from '../src/core/ComparisonBuilder.js';
 import { OpportunityAnalyst } from '../src/core/OpportunityAnalyst.js';
@@ -102,10 +103,19 @@ export function createApp() {
 
       // Transition to researching
       run.status = 'researching';
-      run.rawLogs?.push('Starting research retrieval step...');
+      if (req.body.provider === 'live' || req.body.provider === 'mock') {
+        run.provider = req.body.provider;
+      }
+      run.rawLogs?.push(`Starting research retrieval step (provider: ${run.provider})...`);
 
       // 1. Retrieve evidence
-      const providerResult = await mockProvider.execute(run, { simulateFailure });
+      let providerResult;
+      if (run.provider === 'live') {
+        const liveProvider = new LiveResearchProvider();
+        providerResult = await liveProvider.execute(run, { simulateFailure });
+      } else {
+        providerResult = await mockProvider.execute(run, { simulateFailure });
+      }
 
       // 2. Normalize and safely deduplicate evidence
       const compIds = run.competitors.map((c) => c.id);
