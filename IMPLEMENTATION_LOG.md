@@ -80,3 +80,24 @@ Starter kit prepared; application implementation has not yet been verified.
   - None.
 - Next plan recommendation:
   - Proceed to Plan 004: Evidence Normalization.
+
+### Plan 004 — Evidence Normalization
+- Date: 2026-10-29
+- Files changed:
+  - `src/core/EvidenceNormalizer.ts`
+  - `tests/004-evidence-normalization.test.ts`
+- Commands run:
+  - `npm test` (`vitest run`, 4 test files passed, 21 tests total passed in 711ms)
+- Test/build results:
+  - `tests/004-evidence-normalization.test.ts`:
+    - normalizes valid records with required metadata (passed)
+    - T05: safely deduplicates duplicate sources and maps aliases without broken references (passed)
+    - drops records for unknown competitor IDs (passed)
+    - filters evidence records by competitor, source type, and search query (passed)
+    - integrates with MockResearchProvider and normalizes the mock fixture dataset (passed)
+- Acceptance criteria met:
+  - Stable evidence IDs, metadata preservation, and safe URL/content deduplication with alias mapping; filtering/browsing utilities implemented; malformed or unmapped competitor entries discarded without crashing.
+- Known issues:
+  - None.
+- Next plan recommendation:
+  - Proceed to Plan 005: Comparison Matrix and Citation Validation.
