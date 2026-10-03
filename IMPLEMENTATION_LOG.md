@@ -123,3 +123,21 @@ Starter kit prepared; application implementation has not yet been verified.
   - None.
 - Next plan recommendation:
   - Proceed to Plan 006: Opportunity Hypotheses.
+
+### Plan 006 — Opportunity Hypotheses
+- Date: 2026-10-29
+- Files changed:
+  - `src/core/OpportunityAnalyst.ts`
+  - `tests/006-opportunity-analysis.test.ts`
+- Commands run:
+  - `npm test` (`vitest run`, 6 test files passed, 28 tests total passed in 790ms)
+- Test/build results:
+  - `tests/006-opportunity-analysis.test.ts`:
+    - generates three evidence-linked opportunity hypotheses (passed)
+    - T10: flags/rejects hypotheses lacking evidence, assumptions, or experiments (passed)
+- Acceptance criteria met:
+  - Generates three cautious opportunities from evidence patterns; each includes rationale, evidence IDs, assumptions list, confidence rating, and actionable validation experiment; explicitly labeled as hypotheses; missing evidence/assumptions strictly flagged.
+- Known issues:
+  - None.
+- Next plan recommendation:
+  - Proceed to Plan 007: Markdown Report.
