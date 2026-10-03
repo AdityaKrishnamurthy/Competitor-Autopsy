@@ -38,3 +38,25 @@ Starter kit prepared; application implementation has not yet been verified.
   - None.
 - Next plan recommendation:
   - Proceed to Plan 002: Research Question Planner.
+
+### Plan 002 — Research Question Planner
+- Date: 2026-10-29
+- Files changed:
+  - `src/core/QuestionPlanner.ts`
+  - `server/app.ts`
+  - `tests/002-question-planner.test.ts`
+- Commands run:
+  - `npm test` (`vitest run`, 2 test files passed, 12 tests total passed in 689ms)
+- Test/build results:
+  - `tests/002-question-planner.test.ts`:
+    - generates comparable default questions for each selected dimension (passed)
+    - rejects questions referencing unknown competitor IDs (passed)
+    - rejects duplicate question IDs (passed)
+    - approves questions, sets state to questions_ready, and preserves empty evidence (passed)
+    - interacts with API to fetch defaults and approve questions (passed)
+- Acceptance criteria met:
+  - Deterministic atomic questions generated across competitors/dimensions; user can edit/add/remove/approve questions; question IDs and competitor references strictly validated; UI/state does not imply research has occurred yet.
+- Known issues:
+  - None.
+- Next plan recommendation:
+  - Proceed to Plan 003: Mock Research Provider.
