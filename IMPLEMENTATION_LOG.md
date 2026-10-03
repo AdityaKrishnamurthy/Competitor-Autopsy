@@ -141,3 +141,23 @@ Starter kit prepared; application implementation has not yet been verified.
   - None.
 - Next plan recommendation:
   - Proceed to Plan 007: Markdown Report.
+
+### Plan 007 — Markdown Report
+- Date: 2026-10-29
+- Files changed:
+  - `src/core/ReportExporter.ts`
+  - `server/app.ts`
+  - `tests/007-report-export.test.ts`
+- Commands run:
+  - `npm test` (`vitest run`, 7 test files passed, 31 tests total passed in 869ms)
+- Test/build results:
+  - `tests/007-report-export.test.ts`:
+    - T13 & Demo Acceptance: executes complete pipeline and exports comprehensive Markdown report (passed)
+    - Demo Acceptance: flags uncited claim in execution and reflects in report (passed)
+    - T06: records source failures without crashing and reflects in report (passed)
+- Acceptance criteria met:
+  - Full end-to-end research execution pipeline implemented on `POST /api/research-runs/:id/execute`; Markdown report generator produces structured, styled report on `GET /api/research-runs/:id/report.md`; meets all demo acceptance criteria: 3 fictional competitors, >=6 evidence cards, comparison matrix with unknown dimension, 3 evidence-linked hypotheses with assumptions/experiments, citation validation check, and source failure tracking.
+- Known issues:
+  - None.
+- Next plan recommendation:
+  - Proceed to Plan 008: Resilience, Security, E2E.
