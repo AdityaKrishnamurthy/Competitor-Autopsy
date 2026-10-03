@@ -101,3 +101,25 @@ Starter kit prepared; application implementation has not yet been verified.
   - None.
 - Next plan recommendation:
   - Proceed to Plan 005: Comparison Matrix and Citation Validation.
+
+### Plan 005 — Comparison Matrix and Citation Validation
+- Date: 2026-10-29
+- Files changed:
+  - `src/core/ComparisonBuilder.ts`
+  - `src/core/CitationValidator.ts`
+  - `tests/005-comparison-and-citations.test.ts`
+- Commands run:
+  - `npm test` (`vitest run`, 5 test files passed, 26 tests total passed in 773ms)
+- Test/build results:
+  - `tests/005-comparison-and-citations.test.ts`:
+    - builds observations for every competitor and dimension (passed)
+    - T09: marks absent dimensions as not_found without inferring absence of capability (passed)
+    - T07: passes citation validation when all observations reference valid evidence (passed)
+    - T08: detects and flags invalid evidence references (passed)
+    - detects and flags supported claims that provide empty evidence IDs (passed)
+- Acceptance criteria met:
+  - Observation matrix completely populated for all competitors and dimensions; missing information mapped to `not_found` with explicit wording; CitationValidator flags any missing/invalid/empty evidence IDs; report cannot be marked citation-clean if unsupported claims exist.
+- Known issues:
+  - None.
+- Next plan recommendation:
+  - Proceed to Plan 006: Opportunity Hypotheses.
