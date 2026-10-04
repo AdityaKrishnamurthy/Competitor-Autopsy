@@ -4,6 +4,7 @@ import {
   OpportunityHypothesis,
   ResearchRun,
 } from '../types/index.js';
+import { matchesDimension } from './ComparisonBuilder.js';
 
 export class OpportunityAnalyst {
   /**
@@ -12,75 +13,88 @@ export class OpportunityAnalyst {
    * supporting evidence IDs, explicit assumptions, confidence rating, and a validation experiment.
    */
   static generateHypotheses(
-    _run: ResearchRun,
+    run: ResearchRun,
     evidence: EvidenceRecord[],
     observations: Observation[]
   ): OpportunityHypothesis[] {
-    const evidenceIds = evidence.map((e) => e.id);
-    const hypotheses: OpportunityHypothesis[] = [];
+    if (evidence.length === 0) return [];
 
-    // Helper to find evidence IDs matching a keyword in excerpt/title
-    const findIds = (keyword: string): string[] => {
-      const kw = keyword.toLowerCase();
-      const matches = evidence.filter(
-        (e) => e.sourceTitle.toLowerCase().includes(kw) || e.excerpt.toLowerCase().includes(kw)
-      );
-      return matches.map((m) => m.id);
+    const evidenceIds = evidence.map((e) => e.id);
+    const category = run.category;
+    const nameOf = (compId: string) =>
+      run.competitors.find((c) => c.id === compId)?.name || compId;
+
+    // Evidence IDs supporting a dimension (via the matrix when available, else keywords)
+    const idsForDimension = (dimension: string): string[] => {
+      const fromMatrix = observations
+        .filter((o) => o.dimension === dimension)
+        .flatMap((o) => o.evidenceIds);
+      if (fromMatrix.length > 0) return Array.from(new Set(fromMatrix));
+      return evidence
+        .filter((e) =>
+          e.dimensions?.length
+            ? e.dimensions.includes(dimension)
+            : matchesDimension(dimension, `${e.sourceTitle} ${e.excerpt}`)
+        )
+        .map((e) => e.id);
+    };
+    const pick = (ids: string[]) => {
+      const valid = ids.filter((id) => evidenceIds.includes(id)).slice(0, 3);
+      return valid.length > 0 ? valid : evidenceIds.slice(0, 2);
     };
 
-    const pricingIds = findIds('pricing').concat(findIds('$')).concat(findIds('tier'));
-    const integrationIds = findIds('integration').concat(findIds('gitlab')).concat(findIds('bitbucket'));
-    const speedAnalyticsIds = findIds('velocity').concat(findIds('instant')).concat(findIds('analytics'));
-
-    // 1. Self-serve Compliance & Governance Gap
-    const h1Evidence = Array.from(new Set([...pricingIds, ...findIds('enterprise')])).slice(0, 3);
-    hypotheses.push({
-      id: 'hyp_1_self_serve_compliance',
-      title: 'Hypothesis: Self-Serve Compliance for Mid-Market Teams',
-      rationale:
-        'Reviewed sources indicate that enterprise-grade compliance requires sales-assisted onboarding (e.g. PrismReview at $49/seat or demo calls), while lightweight tools lack formal compliance capabilities.',
-      supportingEvidenceIds: h1Evidence.length > 0 ? h1Evidence : evidenceIds.slice(0, 2),
-      assumptions: [
-        'Mid-market engineering managers need SOC2-ready PR compliance but want to bypass long sales procurement cycles.',
-        'Willingness to pay exists between $25-$35/seat/month for automated audit reports.',
-      ],
-      confidence: 'medium',
-      validationExperiment:
-        'Launch a targeted smoke-test landing page advertising "Self-serve SOC2 PR Auditing for GitHub/GitLab"; measure conversion rate to a 14-day trial signup with a target threshold of >5%.',
+    // Dimension where the fewest competitors publish clear evidence = potential messaging gap
+    const coverage = run.selectedDimensions.map((dimension) => {
+      const obs = observations.filter((o) => o.dimension === dimension);
+      const unknown = obs.filter((o) => o.status === 'not_found').map((o) => nameOf(o.competitorId));
+      return { dimension, unknown, known: obs.length - unknown.length };
     });
+    const gap = [...coverage].sort((a, b) => b.unknown.length - a.unknown.length)[0];
+    const gapDimension = gap && gap.unknown.length > 0 ? gap.dimension : 'differentiators';
 
-    // 2. Multi-VCS Ecosystem Coverage
-    const h2Evidence = Array.from(new Set(integrationIds)).slice(0, 3);
-    hypotheses.push({
-      id: 'hyp_2_multivcs_coverage',
-      title: 'Hypothesis: Frictionless Instant Review for GitLab and Bitbucket',
-      rationale:
-        'Fast lightweight tools (like CodeSnip) focus almost exclusively on GitHub OAuth, leaving non-GitHub organizations with heavier enterprise-oriented solutions.',
-      supportingEvidenceIds: h2Evidence.length > 0 ? h2Evidence : evidenceIds.slice(0, 2),
-      assumptions: [
-        'Teams using GitLab and Bitbucket suffer similar PR bottlenecks and would adopt zero-config bot review.',
-        'API maintenance overhead for secondary VCS platforms does not exceed developer willingness to pay.',
-      ],
-      confidence: 'high',
-      validationExperiment:
-        'Conduct 10 structured 20-minute interviews with GitLab/Bitbucket engineering leads, validating their current PR tooling friction and willingness to test a beta bot.',
-    });
+    const hypotheses: OpportunityHypothesis[] = [];
 
-    // 3. Actionable Velocity Feedback
-    const h3Evidence = Array.from(new Set(speedAnalyticsIds)).slice(0, 3);
     hypotheses.push({
-      id: 'hyp_3_actionable_velocity',
-      title: 'Hypothesis: Unified Inline Code Suggestions with Cycle-Time Metrics',
+      id: 'hyp_1_transparency_gap',
+      title: `Hypothesis: Clearer public ${gapDimension} could differentiate in ${category}`,
       rationale:
-        'Competitors appear separated into pure velocity analytics dashboards (DevLens) and pure comment bots (CodeSnip). Combining code suggestions with reviewer load analytics may shorten turnaround time.',
-      supportingEvidenceIds: h3Evidence.length > 0 ? h3Evidence : evidenceIds.slice(0, 2),
+        gap && gap.unknown.length > 0
+          ? `Reviewed sources did not surface public information on ${gapDimension} for ${gap.unknown.join(', ')}. Buyers comparing ${category} options may value a vendor that states this clearly. This is an absence in reviewed sources, not proof the capability is missing.`
+          : `Reviewed competitors communicate ${gapDimension} in broadly similar terms, which may leave room for sharper, evidence-backed positioning in ${category}.`,
+      supportingEvidenceIds: pick(idsForDimension(gapDimension)),
       assumptions: [
-        'Developers are more willing to act on review recommendations when presented with personal velocity and bottleneck insights.',
-        'Team leads prefer a single unified tool over maintaining separate dashboard and bot subscriptions.',
+        `Buyers in ${category} actively compare vendors on ${gapDimension} before purchasing.`,
+        'Information missing from reviewed sources is also hard for buyers to find.',
       ],
       confidence: 'low',
-      validationExperiment:
-        'Build an interactive Figma prototype and clickable demo showing inline comments paired with cycle-time alerts; test with 5 senior developers and measure usability scores.',
+      validationExperiment: `Interview 8-10 target buyers about how they evaluated ${gapDimension} during their last ${category} purchase and where information was missing.`,
+    });
+
+    hypotheses.push({
+      id: 'hyp_2_pricing_packaging',
+      title: `Hypothesis: A pricing or packaging gap exists for an underserved ${category} segment`,
+      rationale: `Publicly stated pricing signals across reviewed competitors suggest how they segment the market. A tier or packaging model aligned to "${run.objective}" may address buyers that current plans fit poorly.`,
+      supportingEvidenceIds: pick(idsForDimension('pricing signals')),
+      assumptions: [
+        'At least one buyer segment finds current entry tiers too expensive, too limited, or sales-gated.',
+        'That segment is large enough to justify a dedicated plan.',
+      ],
+      confidence: 'medium',
+      validationExperiment: 'Run a pricing-page smoke test with two packaging variants and measure click-through to signup; target a >5% conversion difference between variants.',
+    });
+
+    const frictionDim = run.selectedDimensions.includes('onboarding') ? 'onboarding' : 'integrations';
+    hypotheses.push({
+      id: 'hyp_3_time_to_value',
+      title: `Hypothesis: Faster time-to-value through ${frictionDim} improvements`,
+      rationale: `Reviewed sources describe how competitors handle ${frictionDim}. Reducing setup effort or covering missing ecosystem connections may shorten the path to first value for new ${category} users.`,
+      supportingEvidenceIds: pick(idsForDimension(frictionDim)),
+      assumptions: [
+        `New users abandon ${category} trials because of setup or ${frictionDim} friction.`,
+        'A lower-friction alternative would be adopted without major switching costs.',
+      ],
+      confidence: 'low',
+      validationExperiment: `Build a clickable prototype of a streamlined ${frictionDim} flow and test it with 5 target users, measuring time-to-first-value against a competitor baseline.`,
     });
 
     return hypotheses;

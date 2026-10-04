@@ -4,7 +4,6 @@ import { createApp } from '../server/app.js';
 import { ResearchRunStore } from '../src/core/ResearchRunStore.js';
 import { isSafePublicUrl, ResearchSetup } from '../src/core/ResearchSetup.js';
 import { EvidenceNormalizer } from '../src/core/EvidenceNormalizer.js';
-import { CitationValidator } from '../src/core/CitationValidator.js';
 import { OpportunityAnalyst } from '../src/core/OpportunityAnalyst.js';
 
 describe('Plan 008: Resilience, Security, and Edge-Case Hardening', () => {

@@ -29,6 +29,16 @@ export class ReportExporter {
     lines.push(`- **Citation Validation**: \`${citationStatus}\``);
     lines.push('');
 
+    if (run.summary) {
+      lines.push('---');
+      lines.push('## Executive Summary');
+      lines.push('');
+      lines.push(`> *AI-synthesized from the cited evidence below; verify against sources before acting.*`);
+      lines.push('');
+      lines.push(run.summary);
+      lines.push('');
+    }
+
     // Methodological Limitations
     lines.push('---');
     lines.push('## Methodological Limitations & Integrity Principles');
