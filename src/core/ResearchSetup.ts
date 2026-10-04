@@ -107,7 +107,7 @@ export class ResearchSetup {
       objective: validated.objective.trim(),
       competitors,
       selectedDimensions,
-      provider: validated.providerPreference || 'mock',
+      provider: validated.providerPreference || 'live',
       questions: [],
       evidence: [],
       sourceFailures: [],

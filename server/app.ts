@@ -10,9 +10,18 @@ import { OpportunityAnalyst } from '../src/core/OpportunityAnalyst.js';
 import { CitationValidator } from '../src/core/CitationValidator.js';
 import { ReportExporter } from '../src/core/ReportExporter.js';
 import { ResearchRunStore } from '../src/core/ResearchRunStore.js';
+import { AiAnalyst } from '../src/core/AiAnalyst.js';
+import { GroqClient } from '../src/core/GroqClient.js';
+import { CaseArchive } from '../src/core/CaseArchive.js';
 import { ZodError } from 'zod';
 
-export function createApp() {
+export interface AppOptions {
+  /** Persists completed cases to disk. Omitted in tests so runs stay in memory. */
+  archive?: CaseArchive;
+}
+
+export function createApp(options: AppOptions = {}) {
+  const { archive } = options;
   const app = express();
   const store = ResearchRunStore.getInstance();
   const mockProvider = new MockResearchProvider();
@@ -23,6 +32,11 @@ export function createApp() {
   // Health check
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ status: 'ok', service: 'competitor-autopsy' });
+  });
+
+  // GET /api/config - Report which live capabilities are configured (never exposes keys)
+  app.get('/api/config', (_req: Request, res: Response) => {
+    res.json({ aiConfigured: GroqClient.isConfigured(), defaultProvider: 'live' });
   });
 
   // POST /api/research-runs - Create new run from setup form
@@ -111,7 +125,9 @@ export function createApp() {
       // 1. Retrieve evidence
       let providerResult;
       if (run.provider === 'live') {
-        const liveProvider = new LiveResearchProvider();
+        const liveProvider = new LiveResearchProvider({
+          onLog: (message) => run.rawLogs?.push(message),
+        });
         providerResult = await liveProvider.execute(run, { simulateFailure });
       } else {
         providerResult = await mockProvider.execute(run, { simulateFailure });
@@ -137,6 +153,29 @@ export function createApp() {
         normalizationResult.records,
         observations
       );
+      let summary: string | undefined;
+      let aiAnalysis = false;
+
+      // 4b. AI synthesis for live research (validated against the evidence catalog)
+      const analyst = new AiAnalyst();
+      if (run.provider === 'live' && analyst.configured && normalizationResult.records.length > 0) {
+        try {
+          observations = await analyst.buildMatrix(run, normalizationResult.records, observations);
+          const insights = await analyst.generateInsights(run, normalizationResult.records, observations);
+          if (insights.hypotheses.length > 0) {
+            hypotheses = insights.hypotheses;
+          } else {
+            hypotheses = OpportunityAnalyst.generateHypotheses(run, normalizationResult.records, observations);
+          }
+          summary = insights.summary;
+          aiAnalysis = true;
+          run.rawLogs?.push('AI analyst synthesized the matrix and hypotheses from verified evidence.');
+        } catch (err) {
+          run.rawLogs?.push(
+            `AI analysis unavailable (${(err as Error).message}); used deterministic analysis instead.`
+          );
+        }
+      }
 
       // Seed an uncited claim if specifically requested (for Loom demo / acceptance test)
       if (injectUncitedClaim && observations.length > 0) {
@@ -156,7 +195,9 @@ export function createApp() {
 
       // 6. Update run state
       const finalStatus =
-        providerResult.failures.length > 0
+        normalizationResult.records.length === 0
+          ? 'failed'
+          : providerResult.failures.length > 0
           ? 'partial_results'
           : 'report_ready';
 
@@ -166,12 +207,21 @@ export function createApp() {
       run.observations = observations;
       run.hypotheses = hypotheses;
       run.citationValidation = citationValidation;
+      run.summary = summary;
+      run.aiAnalysis = aiAnalysis;
       run.updatedAt = new Date().toISOString();
       run.rawLogs?.push(
         `Research complete. Normalized ${normalizationResult.records.length} records (${normalizationResult.deduplicatedCount} deduplicated). Built ${observations.length} matrix cells. Validated citations: ${citationValidation.isValid ? 'CLEAN' : 'ISSUES DETECTED'}. Status: ${finalStatus}.`
       );
 
       store.save(run);
+      if (archive && run.evidence.length > 0) {
+        try {
+          await archive.save(store.get(run.id) || run);
+        } catch (err) {
+          console.error('Failed to archive case:', err);
+        }
+      }
       res.json(run);
     } catch (err) {
       run.status = 'failed';
@@ -179,6 +229,33 @@ export function createApp() {
       store.save(run);
       res.status(500).json({ error: (err as Error).message });
     }
+  });
+
+  // GET /api/cases - List previously completed cases (newest first)
+  app.get('/api/cases', async (_req: Request, res: Response) => {
+    res.json({ cases: archive ? await archive.list() : [] });
+  });
+
+  // GET /api/cases/:id - Reopen a saved case (also loads it so it can be re-run)
+  app.get('/api/cases/:id', async (req: Request, res: Response) => {
+    const run = store.get(req.params.id) || (await archive?.get(req.params.id));
+    if (!run) {
+      res.status(404).json({ error: 'Case not found' });
+      return;
+    }
+    if (!store.get(run.id)) store.save(run);
+    res.json(run);
+  });
+
+  // DELETE /api/cases/:id - Remove a saved case
+  app.delete('/api/cases/:id', async (req: Request, res: Response) => {
+    const deleted = (await archive?.delete(req.params.id)) ?? false;
+    store.delete(req.params.id);
+    if (!deleted) {
+      res.status(404).json({ error: 'Case not found' });
+      return;
+    }
+    res.status(204).end();
   });
 
   // GET /api/research-runs/:id/report.md - Export Markdown report

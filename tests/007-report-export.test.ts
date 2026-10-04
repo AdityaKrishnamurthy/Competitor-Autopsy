@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../server/app.js';
 import { ResearchRunStore } from '../src/core/ResearchRunStore.js';
-import { ReportExporter } from '../src/core/ReportExporter.js';
 
 describe('Plan 007: Markdown Report Export and Full Pipeline Execution', () => {
   const store = ResearchRunStore.getInstance();
@@ -24,6 +23,7 @@ describe('Plan 007: Markdown Report Export and Full Pipeline Execution', () => {
           { name: 'CodeSnip AI', url: 'https://codesnip.fictional.test' },
           { name: 'DevLens', url: 'https://devlens.fictional.test' },
         ],
+        providerPreference: 'mock',
       });
     const runId = setupRes.body.id;
 
