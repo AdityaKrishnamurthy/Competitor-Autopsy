@@ -42,6 +42,8 @@ export interface EvidenceRecord {
   sourceType: SourceType;
   retrievedAt: string;
   provider: ProviderType;
+  /** Research dimensions this excerpt was extracted for (live provider). */
+  dimensions?: string[];
 }
 
 export interface Observation {
@@ -117,6 +119,8 @@ export interface ResearchRun {
   citationValidation?: CitationValidationResult;
   limitations: string[];
   summary?: string;
+  /** Whether the matrix and hypotheses were synthesized by the AI analyst. */
+  aiAnalysis?: boolean;
   rawLogs?: string[];
 }
 

@@ -20,6 +20,7 @@ export const RawEvidenceInputSchema = z.object({
   sourceType: SourceTypeEnum.catch('other'),
   retrievedAt: z.string().datetime().catch(() => new Date().toISOString()),
   provider: ProviderTypeEnum.default('mock'),
+  dimensions: z.array(z.string()).optional(),
 });
 
 export interface NormalizationResult {
@@ -93,6 +94,7 @@ export class EvidenceNormalizer {
         sourceType: data.sourceType as SourceType,
         retrievedAt: data.retrievedAt,
         provider: data.provider as ProviderType,
+        ...(data.dimensions && data.dimensions.length > 0 ? { dimensions: data.dimensions } : {}),
       });
     });
 

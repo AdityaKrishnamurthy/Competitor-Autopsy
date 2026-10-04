@@ -3,7 +3,6 @@ import {
   EvidenceRecord,
   Observation,
   ObservationStatus,
-  ResearchRun,
 } from '../types/index.js';
 
 export class ComparisonBuilder {
@@ -42,7 +41,7 @@ export class ComparisonBuilder {
         } else {
           // Determine status and synthesize evidence-backed statement
           const evidenceIds = matchingRecords.map((m) => m.id);
-          const { statement, status } = this.synthesizeStatement(dim, comp.name, matchingRecords);
+          const { statement, status } = this.synthesizeStatement(comp.name, matchingRecords);
 
           observations.push({
             id: obsId,
@@ -66,87 +65,33 @@ export class ComparisonBuilder {
     const dimLower = dimension.toLowerCase();
 
     return records.filter((r) => {
-      const text = `${r.sourceTitle} ${r.excerpt} ${r.sourceType}`.toLowerCase();
+      // Evidence explicitly extracted for a dimension is matched by its tag only
+      if (r.dimensions && r.dimensions.length > 0) {
+        return r.dimensions.some((d) => d.toLowerCase() === dimLower);
+      }
 
+      const text = `${r.sourceTitle} ${r.excerpt} ${r.sourceType}`.toLowerCase();
       switch (dimLower) {
         case 'pricing signals':
         case 'pricing':
-          return (
-            r.sourceType === 'pricing_page' ||
-            text.includes('pricing') ||
-            text.includes('$') ||
-            text.includes('free trial') ||
-            text.includes('tier') ||
-            text.includes('freemium')
-          );
-        case 'onboarding':
-          return (
-            text.includes('quickstart') ||
-            text.includes('install') ||
-            text.includes('getting started') ||
-            text.includes('setup') ||
-            text.includes('oauth') ||
-            text.includes('minutes')
-          );
-        case 'integrations':
-          return (
-            text.includes('integration') ||
-            text.includes('connects') ||
-            text.includes('github') ||
-            text.includes('gitlab') ||
-            text.includes('jira') ||
-            text.includes('slack') ||
-            text.includes('bitbucket')
-          );
-        case 'audience':
-          return (
-            text.includes('target') ||
-            text.includes('enterprise') ||
-            text.includes('startups') ||
-            text.includes('developers') ||
-            text.includes('managers') ||
-            text.includes('teams')
-          );
+          return r.sourceType === 'pricing_page' || matchesDimension(dimLower, text);
         case 'positioning':
-          return (
-            r.sourceType === 'official_site' ||
-            text.includes('empowers') ||
-            text.includes('built for') ||
-            text.includes('designed for') ||
-            text.includes('positions')
-          );
-        case 'differentiators':
-          return (
-            text.includes('unique') ||
-            text.includes('sub-second') ||
-            text.includes('soc2') ||
-            text.includes('analytics') ||
-            text.includes('compliance') ||
-            text.includes('bottlenecks')
-          );
+          return r.sourceType === 'official_site' || matchesDimension(dimLower, text);
         case 'features':
+          return r.sourceType === 'docs' || r.sourceType === 'review' || matchesDimension(dimLower, text);
         default:
-          return (
-            r.sourceType === 'docs' ||
-            r.sourceType === 'review' ||
-            text.includes('features') ||
-            text.includes('scan') ||
-            text.includes('comments') ||
-            text.includes('velocity')
-          );
+          return matchesDimension(dimLower, text);
       }
     });
   }
 
   private static synthesizeStatement(
-    dimension: string,
     competitorName: string,
     matchedRecords: EvidenceRecord[]
   ): { statement: string; status: ObservationStatus } {
     const primary = matchedRecords[0];
 
-    // Check if review or official docs indicate partial coverage
-    const hasReview = matchedRecords.some((r) => r.sourceType === 'review');
+    // Hedged wording in the primary excerpt indicates only partial coverage
     const isPartial = primary.excerpt.includes('currently lacks') || primary.excerpt.includes('approximately');
 
     let statement = primary.excerpt;
@@ -159,4 +104,27 @@ export class ComparisonBuilder {
       status: isPartial ? 'partial' : 'supported',
     };
   }
+}
+
+const DIMENSION_KEYWORDS: Record<string, string[]> = {
+  'pricing signals': ['pricing', '$', '€', '£', 'free trial', 'tier', 'freemium', 'per month', '/mo', 'per user', 'per seat', 'billed', 'free plan', 'enterprise plan'],
+  onboarding: ['quickstart', 'install', 'getting started', 'get started', 'setup', 'set up', 'oauth', 'minutes', 'sign up', 'onboarding', 'no credit card'],
+  integrations: ['integration', 'integrates', 'connects', 'github', 'gitlab', 'jira', 'slack', 'bitbucket', 'zapier', 'api', 'salesforce', 'hubspot', 'webhook'],
+  audience: ['target', 'enterprise', 'startups', 'developers', 'managers', 'teams', 'businesses', 'for companies', 'smb', 'agencies', 'trusted by'],
+  positioning: ['empowers', 'built for', 'designed for', 'positions', 'the platform', 'the only', 'leading', 'helps you', 'all-in-one'],
+  differentiators: ['unique', 'sub-second', 'soc2', 'soc 2', 'analytics', 'compliance', 'bottlenecks', 'only ', 'unlike', 'faster', 'first ', 'ai-powered', 'patented'],
+  features: ['features', 'scan', 'comments', 'velocity', 'automat', 'dashboard', 'workflow', 'collaborat', 'reporting', 'real-time'],
+};
+
+/**
+ * Keyword heuristic used when evidence carries no explicit dimension tag.
+ */
+export function matchesDimension(dimension: string, text: string): boolean {
+  const dim = dimension.toLowerCase();
+  const keywords =
+    DIMENSION_KEYWORDS[dim] ||
+    (dim === 'pricing' ? DIMENSION_KEYWORDS['pricing signals'] : undefined) ||
+    dim.split(/\s+/).filter((w) => w.length > 3);
+  const lower = text.toLowerCase();
+  return keywords.some((kw) => lower.includes(kw));
 }
