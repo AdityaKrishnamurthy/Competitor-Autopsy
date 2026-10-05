@@ -150,6 +150,8 @@ describe('Plan 009: Live Research Hardening and Safety', () => {
 
     expect(excerpts).toContain('The Team plan starts at $30 per user per month, billed annually.');
     expect(excerpts.some((e) => e.includes('free forever'))).toBe(false);
+    expect(result.quality).toMatchObject({ quotesProposed: 4, quotesRejected: 2, fetchFailures: 0 });
+    expect(groq.requestCount).toBe(2);
   });
 
   it('parses page text and browser tool output', () => {

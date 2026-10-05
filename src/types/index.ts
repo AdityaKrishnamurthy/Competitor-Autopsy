@@ -101,6 +101,21 @@ export interface ResearchRunSetupInput {
   simulateFailure?: boolean;
 }
 
+export interface SourceQuality {
+  pagesFetched: number;
+  fetchFailures: number;
+  quotesProposed: number;
+  quotesRejected: number;
+}
+
+export interface EvidenceQuality extends SourceQuality {
+  matrix: Record<ObservationStatus, number>;
+  citedCells: number;
+  citationsValid: boolean;
+  llmCalls: number;
+  durationMs: number;
+}
+
 export interface ResearchRun {
   id: string;
   status: RunStatus;
@@ -117,6 +132,7 @@ export interface ResearchRun {
   observations: Observation[];
   hypotheses: OpportunityHypothesis[];
   citationValidation?: CitationValidationResult;
+  evidenceQuality?: EvidenceQuality;
   limitations: string[];
   summary?: string;
   /** Whether the matrix and hypotheses were synthesized by the AI analyst. */

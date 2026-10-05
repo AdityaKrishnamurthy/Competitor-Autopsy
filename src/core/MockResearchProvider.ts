@@ -3,12 +3,14 @@ import {
   ProviderType,
   ResearchRun,
   SourceFailure,
+  SourceQuality,
 } from '../types/index.js';
 
 export interface ProviderExecutionResult {
   evidence: EvidenceRecord[];
   failures: SourceFailure[];
   provider: ProviderType;
+  quality?: SourceQuality;
 }
 
 export interface IResearchProvider {

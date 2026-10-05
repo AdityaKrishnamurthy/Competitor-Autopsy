@@ -52,6 +52,11 @@ export class GroqClient {
   private timeoutMs: number;
   private maxRetries: number;
   private fetchFn: typeof fetch;
+  private attempts = 0;
+
+  get requestCount(): number {
+    return this.attempts;
+  }
 
   constructor(config?: GroqClientConfig) {
     this.apiKey = config?.apiKey ?? process.env.GROQ_API_KEY;
@@ -165,6 +170,7 @@ export class GroqClient {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
       try {
+        this.attempts++;
         const response = await this.fetchFn(GROQ_ENDPOINT, {
           method: 'POST',
           headers: {

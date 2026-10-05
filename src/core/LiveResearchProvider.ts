@@ -3,6 +3,7 @@ import {
   EvidenceRecord,
   ResearchRun,
   SourceFailure,
+  SourceQuality,
 } from '../types/index.js';
 import { IResearchProvider, ProviderExecutionResult } from './MockResearchProvider.js';
 import { isSafePublicUrl } from './ResearchSetup.js';
@@ -76,6 +77,7 @@ export class LiveResearchProvider implements IResearchProvider {
 
     const evidence: EvidenceRecord[] = [];
     const failures: SourceFailure[] = [];
+    const quality: SourceQuality = { pagesFetched: 0, fetchFailures: 0, quotesProposed: 0, quotesRejected: 0 };
     let counter = 1;
 
     let discovery = new Map<string, Discovered>();
@@ -96,7 +98,9 @@ export class LiveResearchProvider implements IResearchProvider {
         continue;
       }
 
-      const { pages, pageFailures } = await this.collectPages(comp, discovery.get(comp.id));
+      const { pages, pageFailures, failedFetches } = await this.collectPages(comp, discovery.get(comp.id));
+      quality.pagesFetched += pages.length;
+      quality.fetchFailures += failedFetches;
       failures.push(...pageFailures);
 
       if (pages.length === 0) {
@@ -107,7 +111,7 @@ export class LiveResearchProvider implements IResearchProvider {
       let quotes: ExtractedQuote[] = [];
       if (this.groq.configured) {
         try {
-          quotes = await this.extractWithAi(run, comp, pages);
+          quotes = await this.extractWithAi(run, comp, pages, quality);
         } catch (err) {
           this.log(`AI extraction failed for ${comp.name}: ${(err as Error).message}. Using heuristic extraction.`);
         }
@@ -138,7 +142,7 @@ export class LiveResearchProvider implements IResearchProvider {
       this.log(`${comp.name}: ${pages.length} pages reviewed, ${seen.size} evidence excerpts kept.`);
     }
 
-    return { evidence, failures, provider: 'live' };
+    return { evidence, failures, provider: 'live', quality };
   }
 
   /**
@@ -208,10 +212,11 @@ export class LiveResearchProvider implements IResearchProvider {
   private async collectPages(
     comp: CompetitorInput,
     discovered?: Discovered
-  ): Promise<{ pages: SourcePage[]; pageFailures: SourceFailure[] }> {
+  ): Promise<{ pages: SourcePage[]; pageFailures: SourceFailure[]; failedFetches: number }> {
     const pages: SourcePage[] = [];
     const pageFailures: SourceFailure[] = [];
     const seenUrls = new Set<string>();
+    let failedFetches = 0;
 
     const addPage = (page: SourcePage) => {
       const key = normalizeUrl(page.url);
@@ -238,6 +243,7 @@ export class LiveResearchProvider implements IResearchProvider {
         const text = [fetched.description, fetched.text].filter(Boolean).join('\n');
         addPage({ url: fetched.url, title: fetched.title, text });
       } catch (err) {
+        failedFetches++;
         // A guessed /pricing path that does not exist is not a meaningful failure
         const guessed = url !== comp.url && url.endsWith('/pricing') && !discovered?.urls.includes(url);
         if (!guessed) {
@@ -246,13 +252,14 @@ export class LiveResearchProvider implements IResearchProvider {
       }
     }
 
-    return { pages: pages.slice(0, this.maxPages), pageFailures };
+    return { pages: pages.slice(0, this.maxPages), pageFailures, failedFetches };
   }
 
   private async extractWithAi(
     run: ResearchRun,
     comp: CompetitorInput,
-    pages: SourcePage[]
+    pages: SourcePage[],
+    quality: SourceQuality,
   ): Promise<ExtractedQuote[]> {
     const perPage = Math.floor(PROMPT_TEXT_BUDGET / pages.length);
     const pageBlocks = pages
@@ -295,8 +302,12 @@ export class LiveResearchProvider implements IResearchProvider {
       const pageIndex = Number(q.page);
       const page = pages[pageIndex];
       if (!page || typeof q.quote !== 'string') continue;
+      quality.quotesProposed++;
       const verified = findVerbatim(page.text, q.quote);
-      if (!verified) continue; // Reject hallucinated or paraphrased quotes
+      if (!verified) {
+        quality.quotesRejected++;
+        continue;
+      }
       quotes.push({
         pageIndex,
         quote: verified,

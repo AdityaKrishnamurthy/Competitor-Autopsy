@@ -157,6 +157,8 @@ export function createApp(options: AppOptions = {}) {
     dailyCount++;
     ipCounts.set(ip, count + 1);
 
+    const started = performance.now();
+    const groq = new GroqClient();
     try {
       const simulateFailure = Boolean(req.body.simulateFailure);
       const injectUncitedClaim = Boolean(req.body.injectUncitedClaim); // For demo test of citation failure
@@ -172,6 +174,7 @@ export function createApp(options: AppOptions = {}) {
       let providerResult;
       if (run.provider === 'live') {
         const liveProvider = new LiveResearchProvider({
+          groq,
           onLog: (message) => run.rawLogs?.push(message),
         });
         providerResult = await liveProvider.execute(run, { simulateFailure });
@@ -203,7 +206,7 @@ export function createApp(options: AppOptions = {}) {
       let aiAnalysis = false;
 
       // 4b. AI synthesis for live research (validated against the evidence catalog)
-      const analyst = new AiAnalyst();
+      const analyst = new AiAnalyst(groq);
       if (run.provider === 'live' && analyst.configured && normalizationResult.records.length > 0) {
         try {
           observations = await analyst.buildMatrix(run, normalizationResult.records, observations);
@@ -253,6 +256,21 @@ export function createApp(options: AppOptions = {}) {
       run.observations = observations;
       run.hypotheses = hypotheses;
       run.citationValidation = citationValidation;
+      const evidenceIds = new Set(run.evidence.map((record) => record.id));
+      const matrix = { supported: 0, partial: 0, not_found: 0 };
+      let citedCells = 0;
+      for (const observation of observations) {
+        matrix[observation.status]++;
+        if (observation.evidenceIds.some((id) => evidenceIds.has(id))) citedCells++;
+      }
+      run.evidenceQuality = {
+        ...(providerResult.quality ?? { pagesFetched: 0, fetchFailures: 0, quotesProposed: 0, quotesRejected: 0 }),
+        matrix,
+        citedCells,
+        citationsValid: citationValidation.isValid,
+        llmCalls: groq.requestCount,
+        durationMs: performance.now() - started,
+      };
       run.summary = summary;
       run.aiAnalysis = aiAnalysis;
       run.updatedAt = new Date().toISOString();

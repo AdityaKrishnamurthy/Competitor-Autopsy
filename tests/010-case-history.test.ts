@@ -53,7 +53,9 @@ describe('Plan 010: Case History', () => {
     store.clear();
     const reopened = new CaseArchive(dir);
     try {
-      expect(await reopened.get(id)).toMatchObject({ id });
+      expect(await reopened.get(id)).toMatchObject({
+        id, evidenceQuality: { citationsValid: true, llmCalls: 0 },
+      });
     } finally {
       reopened.close();
     }
