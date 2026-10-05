@@ -14,7 +14,10 @@ describe('Plan 010: Case History', () => {
   const store = ResearchRunStore.getInstance();
 
   beforeEach(() => store.clear());
-  afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => {
+    archive.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
 
   const runCase = async (category: string) => {
     const setup = await request(app)
@@ -48,6 +51,12 @@ describe('Plan 010: Case History', () => {
   it('reopens a saved case after the in-memory store is cleared (server restart)', async () => {
     const id = await runCase('Restart category');
     store.clear();
+    const reopened = new CaseArchive(dir);
+    try {
+      expect(await reopened.get(id)).toMatchObject({ id });
+    } finally {
+      reopened.close();
+    }
 
     const res = await request(app).get(`/api/cases/${id}`);
     expect(res.status).toBe(200);

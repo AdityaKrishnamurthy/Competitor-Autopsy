@@ -1,5 +1,6 @@
-import fs from 'node:fs/promises';
+import fs from 'node:fs';
 import path from 'node:path';
+import Database from 'better-sqlite3';
 import { ResearchRun, RunStatus } from '../types/index.js';
 
 export interface CaseSummary {
@@ -19,55 +20,48 @@ export interface CaseSummary {
 const SAFE_ID = /^run_[a-z0-9_]{1,64}$/i;
 
 /**
- * Persists completed research runs as JSON files so past cases can be reopened
+ * Persists completed research runs in SQLite so past cases can be reopened
  * after a server restart.
  */
 export class CaseArchive {
-  constructor(private dir: string = process.env.CASES_DIR || path.resolve(process.cwd(), 'data', 'cases')) {}
+  private readonly db: Database.Database;
 
-  private fileFor(id: string): string {
-    if (!SAFE_ID.test(id)) throw new Error('Invalid case ID');
-    return path.join(this.dir, `${id}.json`);
+  constructor(
+    dir = process.env.CASES_DIR || path.resolve(process.cwd(), 'data', 'cases'),
+    databasePath = process.env.CASES_DB || path.join(dir, 'cases.sqlite3'),
+  ) {
+    fs.mkdirSync(path.dirname(databasePath), { recursive: true });
+    this.db = new Database(databasePath);
+    this.db.pragma('journal_mode = WAL');
+    this.db.exec(`CREATE TABLE IF NOT EXISTS cases (
+      id TEXT PRIMARY KEY,
+      updated_at TEXT NOT NULL,
+      payload TEXT NOT NULL
+    )`);
   }
 
   async save(run: ResearchRun): Promise<void> {
-    await fs.mkdir(this.dir, { recursive: true });
-    const file = this.fileFor(run.id);
-    const tmp = `${file}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify(run), 'utf8');
-    await fs.rename(tmp, file);
+    if (!SAFE_ID.test(run.id)) throw new Error('Invalid case ID');
+    this.db.prepare(`INSERT INTO cases (id, updated_at, payload) VALUES (?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET updated_at = excluded.updated_at, payload = excluded.payload`)
+      .run(run.id, run.updatedAt, JSON.stringify(run));
   }
 
   async get(id: string): Promise<ResearchRun | undefined> {
-    try {
-      return JSON.parse(await fs.readFile(this.fileFor(id), 'utf8')) as ResearchRun;
-    } catch {
-      return undefined;
-    }
+    if (!SAFE_ID.test(id)) return undefined;
+    const row = this.db.prepare('SELECT payload FROM cases WHERE id = ?').get(id) as { payload: string } | undefined;
+    return row && JSON.parse(row.payload) as ResearchRun;
   }
 
   async delete(id: string): Promise<boolean> {
-    try {
-      await fs.unlink(this.fileFor(id));
-      return true;
-    } catch {
-      return false;
-    }
+    return SAFE_ID.test(id) && this.db.prepare('DELETE FROM cases WHERE id = ?').run(id).changes > 0;
   }
 
   async list(): Promise<CaseSummary[]> {
-    let files: string[];
-    try {
-      files = (await fs.readdir(this.dir)).filter((f) => f.endsWith('.json'));
-    } catch {
-      return [];
-    }
-
-    const summaries: CaseSummary[] = [];
-    for (const file of files) {
-      const run = await this.get(file.replace(/\.json$/, ''));
-      if (!run) continue;
-      summaries.push({
+    const rows = this.db.prepare('SELECT payload FROM cases ORDER BY updated_at DESC, id DESC').all() as { payload: string }[];
+    return rows.map(({ payload }) => {
+      const run: ResearchRun = JSON.parse(payload);
+      return {
         id: run.id,
         category: run.category,
         objective: run.objective,
@@ -78,8 +72,11 @@ export class CaseArchive {
         evidenceCount: run.evidence.length,
         hypothesesCount: run.hypotheses.length,
         citationsValid: Boolean(run.citationValidation?.isValid),
-      });
-    }
-    return summaries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      };
+    });
+  }
+
+  close(): void {
+    this.db.close();
   }
 }
