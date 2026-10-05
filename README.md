@@ -6,6 +6,8 @@ Competitor Autopsy is an evidence-first competitor research assistant. Give it a
 
 [Quick start](#quick-start) · [Research workflow](#how-it-works) · [Deploy on Render](#deploy-on-render)
 
+The [10-case direct-URL benchmark](docs/benchmark.md) produced citations for 165 of 210 matrix cells. A fresh fetch matched all 30 sampled excerpts.
+
 <!-- Add the hosted demo link and a walkthrough GIF after deployment. Show scope, approved questions, matrix citations, and Markdown export. -->
 
 ## Principles

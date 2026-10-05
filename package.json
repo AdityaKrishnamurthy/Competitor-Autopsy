@@ -12,6 +12,7 @@
     "start": "node dist/server/index.js",
     "test": "vitest run",
     "migrate:cases": "tsx scripts/migrate-cases.ts",
+    "bench": "tsx scripts/benchmark.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json"
   },
   "dependencies": {
