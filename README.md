@@ -1,5 +1,7 @@
 # Competitor Autopsy
 
+[![CI](https://github.com/AdityaKrishnamurthy/Competitor-Autopsy/actions/workflows/ci.yml/badge.svg)](https://github.com/AdityaKrishnamurthy/Competitor-Autopsy/actions/workflows/ci.yml)
+
 **Dissect the competition. Cite everything.**
 
 Competitor Autopsy is an evidence-first competitor research assistant. Give it a market category, a research goal and two or three competitors. It searches the web, reads their public pages, and builds a comparison matrix where every claim links back to the exact sentence it came from. It then proposes opportunity hypotheses, each with explicit assumptions and an experiment to test them.
