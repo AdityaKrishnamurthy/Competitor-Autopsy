@@ -3,26 +3,98 @@
 @tailwind utilities;
 
 @layer base {
-  body {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* Dark: warm graphite */
+  :root {
+    color-scheme: dark;
+    --bg: 14 13 12;
+    --surface: 22 21 19;
+    --raised: 30 28 26;
+    --line: 42 39 36;
+    --edge: 60 56 51;
+    --ink: 237 232 223;
+    --sub: 168 161 151;
+    --faint: 112 106 98;
+    --accent: 255 107 74;
+    --accent-ink: 20 10 6;
+    --ok: 110 196 140;
+    --warn: 226 168 72;
+    --bad: 240 98 88;
+    --shadow: 0 0 0;
+    --hatch: 255 255 255;
   }
-  code, pre {
-    font-family: 'JetBrains Mono', monospace;
+
+  /* Light: warm paper */
+  html.light {
+    color-scheme: light;
+    --bg: 244 241 234;
+    --surface: 251 250 246;
+    --raised: 255 255 255;
+    --line: 226 221 210;
+    --edge: 205 198 185;
+    --ink: 26 24 20;
+    --sub: 87 82 74;
+    --faint: 140 134 123;
+    --accent: 206 64 38;
+    --accent-ink: 255 255 255;
+    --ok: 40 120 75;
+    --warn: 168 108 18;
+    --bad: 190 48 40;
+    --shadow: 60 45 20;
+    --hatch: 0 0 0;
+  }
+
+  body {
+    @apply bg-bg text-ink font-sans antialiased;
+    font-feature-settings: 'ss01', 'cv11';
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  ::selection {
+    background: rgb(var(--accent) / 0.25);
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 2px;
+    border-radius: 6px;
   }
 }
 
-/* Custom scrollbars for clean look */
+@layer components {
+  /* Subtle paper grain over the page background */
+  .grain {
+    background-image: radial-gradient(rgb(var(--hatch) / 0.035) 1px, transparent 1px);
+    background-size: 3px 3px;
+  }
+
+  /* Diagonal hatch for "not found in reviewed sources" */
+  .hatch {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgb(var(--hatch) / 0.045) 0 1px,
+      transparent 1px 7px
+    );
+  }
+
+  .field {
+    @apply w-full rounded-lg border border-line bg-raised px-3.5 py-2.5 text-sm text-ink placeholder:text-faint
+      transition focus:border-accent focus:outline-none focus:ring-4 focus:ring-accent/10;
+  }
+
+  .eyebrow {
+    @apply font-mono text-[11px] uppercase tracking-[0.14em] text-faint;
+  }
+}
+
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.6);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(51, 65, 85, 0.8);
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(71, 85, 105, 1);
+  background: rgb(var(--edge));
+  border-radius: 999px;
+  border: 3px solid rgb(var(--bg));
 }
