@@ -18,6 +18,12 @@ import { ZodError } from 'zod';
 export interface AppOptions {
   /** Persists completed cases to disk. Omitted in tests so runs stay in memory. */
   archive?: CaseArchive;
+  researchLimits?: { perIp: number; daily: number };
+}
+
+function positiveInt(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
 export function createApp(options: AppOptions = {}) {
@@ -25,6 +31,15 @@ export function createApp(options: AppOptions = {}) {
   const app = express();
   const store = ResearchRunStore.getInstance();
   const mockProvider = new MockResearchProvider();
+  const limits = options.researchLimits ?? {
+    perIp: positiveInt(process.env.RESEARCH_PER_IP_HOUR, 5),
+    daily: positiveInt(process.env.RESEARCH_DAILY_CAP, 75),
+  };
+  let hour = -1;
+  let day = -1;
+  let dailyCount = 0;
+  const ipCounts = new Map<string, number>();
+  if (process.env.TRUST_PROXY_HOPS === '1') app.set('trust proxy', 1);
 
   app.use(cors());
   app.use(express.json({ limit: '1mb' }));
@@ -110,6 +125,37 @@ export function createApp(options: AppOptions = {}) {
       res.status(404).json({ error: `Research run ${req.params.id} not found` });
       return;
     }
+
+    if (run.status === 'researching') {
+      res.status(409).json({ error: 'Research is already running for this case.' });
+      return;
+    }
+    const now = Date.now();
+    const currentHour = Math.floor(now / 3_600_000);
+    const currentDay = Math.floor(now / 86_400_000);
+    if (currentHour !== hour) {
+      hour = currentHour;
+      ipCounts.clear();
+    }
+    if (currentDay !== day) {
+      day = currentDay;
+      dailyCount = 0;
+    }
+    const ip = req.ip || 'unknown';
+    const count = ipCounts.get(ip) ?? 0;
+    const dailyCapReached = dailyCount >= limits.daily;
+    if (dailyCapReached || count >= limits.perIp) {
+      const retryAt = dailyCapReached ? (day + 1) * 86_400_000 : (hour + 1) * 3_600_000;
+      res.set('Retry-After', String(Math.ceil((retryAt - now) / 1000)));
+      res.status(429).json({
+        error: dailyCapReached
+          ? 'The daily research limit has been reached. Try again after midnight UTC.'
+          : 'You have reached the hourly research limit. Try again next hour.',
+      });
+      return;
+    }
+    dailyCount++;
+    ipCounts.set(ip, count + 1);
 
     try {
       const simulateFailure = Boolean(req.body.simulateFailure);
