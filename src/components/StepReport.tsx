@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ResearchRun } from '../types/index.js';
 import { Download, Copy, Check, FileText } from 'lucide-react';
-import { ReportExporter } from '../core/ReportExporter.js';
+import { evidenceQualityRows, ReportExporter } from '../core/ReportExporter.js';
 import { Button, SectionHeader } from './ui.js';
 
 interface StepReportProps {
@@ -81,6 +81,20 @@ export const StepReport: React.FC<StepReportProps> = ({ run }) => {
           </div>
         ))}
       </dl>
+
+      {run.evidenceQuality && (
+        <section className="mb-6 rounded-2xl border border-line bg-surface p-5" aria-labelledby="quality-heading">
+          <h2 id="quality-heading" className="mb-3 text-base font-semibold text-ink">Evidence quality</h2>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            {evidenceQualityRows(run.evidenceQuality).map(([label, value]) => (
+              <div key={label} className="flex flex-wrap justify-between gap-x-3 gap-y-1">
+                <dt className="text-sm text-sub">{label}</dt>
+                <dd className="text-sm font-medium text-ink">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
 
       <div className="overflow-hidden rounded-2xl border border-line bg-raised shadow-lift">
         <div className="flex items-center gap-2 border-b border-line bg-surface px-5 py-3 font-mono text-xs text-sub">

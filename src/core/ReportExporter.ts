@@ -1,4 +1,18 @@
-import { ResearchRun } from '../types/index.js';
+import { EvidenceQuality, ResearchRun } from '../types/index.js';
+
+export function evidenceQualityRows(quality: EvidenceQuality): [string, string | number][] {
+  const { supported, partial, not_found } = quality.matrix;
+  return [
+    ['Pages reviewed', quality.pagesFetched],
+    ['Fetch failures', quality.fetchFailures],
+    ['Model quotes proposed', quality.quotesProposed],
+    ['Nonverbatim quotes rejected', quality.quotesRejected],
+    ['Matrix cells', `${supported} supported · ${partial} partial · ${not_found} unknown`],
+    ['Cells with citations', `${quality.citedCells} / ${supported + partial + not_found}`],
+    ['Citation validation', quality.citationsValid ? 'Passed' : 'Issues found'],
+    ['Model requests', quality.llmCalls],
+  ];
+}
 
 export class ReportExporter {
   /**
@@ -28,6 +42,14 @@ export class ReportExporter {
       : 'NOT VALIDATED';
     lines.push(`- **Citation Validation**: \`${citationStatus}\``);
     lines.push('');
+
+    if (run.evidenceQuality) {
+      lines.push('## Evidence quality', '');
+      for (const [label, value] of evidenceQualityRows(run.evidenceQuality)) {
+        lines.push(`- **${label}**: ${value}`);
+      }
+      lines.push('');
+    }
 
     if (run.summary) {
       lines.push('---');
