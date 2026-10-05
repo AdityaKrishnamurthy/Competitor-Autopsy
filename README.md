@@ -2,9 +2,11 @@
 
 [![CI](https://github.com/AdityaKrishnamurthy/Competitor-Autopsy/actions/workflows/ci.yml/badge.svg)](https://github.com/AdityaKrishnamurthy/Competitor-Autopsy/actions/workflows/ci.yml)
 
-**Dissect the competition. Cite everything.**
-
 Competitor Autopsy is an evidence-first competitor research assistant. Give it a market category, a research goal and two or three competitors. It searches the web, reads their public pages, and builds a comparison matrix where every claim links back to the exact sentence it came from. It then proposes opportunity hypotheses, each with explicit assumptions and an experiment to test them.
+
+[Quick start](#quick-start) · [Research workflow](#how-it-works) · [Deploy on Render](#deploy-on-render)
+
+<!-- Add the hosted demo link and a walkthrough GIF after deployment. Show scope, approved questions, matrix citations, and Markdown export. -->
 
 ## Principles
 
@@ -26,10 +28,10 @@ Competitor Autopsy is an evidence-first competitor research assistant. Give it a
 
 ## Quick start
 
-Requirements: Node.js 20+ and a free [Groq API key](https://console.groq.com/keys).
+Use Node.js 24. A [Groq API key](https://console.groq.com/keys) enables web discovery and model-assisted extraction.
 
 ```bash
-npm install
+npm ci
 cp .env.example .env        # then set GROQ_API_KEY in .env
 npm run dev                 # API + UI with hot reload on http://localhost:3001
 ```
@@ -57,7 +59,11 @@ npm start                   # serves the built UI and API on http://localhost:30
 |---|---|---|
 | `GROQ_API_KEY` | — | Enables web search, AI extraction and synthesis |
 | `PORT` | `3001` | HTTP port |
-| `CASES_DIR` | `data/cases` | Where completed cases are stored |
+| `CASES_DB` | `data/cases/cases.sqlite3` | SQLite archive |
+| `CASES_DIR` | `data/cases` | Legacy JSON directory and default database directory |
+| `RESEARCH_PER_IP_HOUR` | `5` | Research runs per IP per UTC hour |
+| `RESEARCH_DAILY_CAP` | `75` | Research runs per process per UTC day |
+| `TRUST_PROXY_HOPS` | `0` | Set to `1` only when exactly one trusted proxy supplies the client IP |
 | `GROQ_MODEL_SEARCH` | `openai/gpt-oss-20b` | Model for web discovery |
 | `GROQ_MODEL_EXTRACT` | `qwen/qwen3.8-27b` | Model for quote extraction |
 | `GROQ_MODEL_ANALYSIS` | `openai/gpt-oss-120b` | Model for the comparison matrix |
@@ -66,6 +72,14 @@ npm start                   # serves the built UI and API on http://localhost:30
 Each task uses a different model so they draw on separate per-model rate limits. If a model's daily quota runs out, the client falls back to another model. If AI is unavailable, the pipeline falls back to deterministic keyword extraction and analysis.
 
 Without `GROQ_API_KEY`, live research reads only the competitor URLs you provide.
+
+## Deploy on Render
+
+Create a Free Docker web service from `main` with the repository root as the Docker context, `./Dockerfile` as its Dockerfile, and `/api/health` as its health check. Leave the Docker command field empty. Set `PORT=3001`, `CASES_DB=/app/data/cases/cases.sqlite3`, `RESEARCH_PER_IP_HOUR=5`, `RESEARCH_DAILY_CAP=75`, and your `GROQ_API_KEY`. Use `TRUST_PROXY_HOPS=1` only after confirming a single trusted ingress hop.
+
+Free instances can lose SQLite history when they spin down, restart, or redeploy. Export reports you need to keep. The demo history is visible to other visitors, so use public research inputs. See [Docker on Render](https://render.com/docs/docker) and [Free service limitations](https://render.com/docs/free).
+
+To import local JSON cases, run `npm run migrate:cases`. An optional directory argument selects the source and `CASES_DB` selects the destination. Reruns skip IDs already imported and leave the source files intact.
 
 ## How it works
 
