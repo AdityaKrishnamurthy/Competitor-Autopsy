@@ -10,7 +10,8 @@
     "build:server": "tsc -p tsconfig.server.json",
     "build": "npm run build:ui && npm run build:server",
     "start": "node dist/server/index.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.server.json"
   },
   "dependencies": {
     "cors": "^2.8.5",
@@ -36,5 +37,6 @@
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
     "vitest": "^3.0.5"
-  }
+  },
+  "description": "Evidence-first competitor research: live web research, verbatim-cited comparison matrix, and testable opportunity hypotheses."
 }
