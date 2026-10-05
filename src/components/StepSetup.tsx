@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Plus, Trash2, Sparkles, ArrowRight, AlertCircle, Globe, Layers } from 'lucide-react';
+import { Plus, X, ArrowRight, AlertCircle, Loader2, Quote, CircleDashed, FlaskConical } from 'lucide-react';
 import { DEFAULT_DIMENSIONS, ProviderType } from '../types/index.js';
+import { Button } from './ui.js';
 
 interface StepSetupProps {
   onStartRun: (data: {
@@ -12,71 +13,45 @@ interface StepSetupProps {
   }) => Promise<void>;
   isLoading: boolean;
   error: string | null;
+  aiConfigured: boolean | null;
 }
 
-export const StepSetup: React.FC<StepSetupProps> = ({ onStartRun, isLoading, error }) => {
-  const [category, setCategory] = useState('AI Code Review Agents');
-  const [objective, setObjective] = useState(
-    'Compare pricing models, onboarding friction, and VCS integrations to identify gaps for mid-market teams'
-  );
+const PRINCIPLES = [
+  {
+    icon: Quote,
+    title: 'Verbatim or nothing',
+    body: 'Every claim cites a quote that literally appears on the source page. Paraphrased or invented quotes are discarded.',
+  },
+  {
+    icon: CircleDashed,
+    title: 'Unknown is not absent',
+    body: 'If reviewed sources are silent, the cell says so. Silence is never reported as a missing feature.',
+  },
+  {
+    icon: FlaskConical,
+    title: 'Hypotheses, not verdicts',
+    body: 'Opportunities ship with their assumptions and a concrete experiment to test them.',
+  },
+];
+
+export const StepSetup: React.FC<StepSetupProps> = ({ onStartRun, isLoading, error, aiConfigured }) => {
+  const [category, setCategory] = useState('');
+  const [objective, setObjective] = useState('');
   const [competitors, setCompetitors] = useState<Array<{ name: string; url?: string }>>([
-    { name: 'PrismReview', url: 'https://prismreview.fictional.test' },
-    { name: 'CodeSnip AI', url: 'https://codesnip.fictional.test' },
-    { name: 'DevLens', url: 'https://devlens.fictional.test' },
+    { name: '', url: '' },
+    { name: '', url: '' },
   ]);
   const [dimensions, setDimensions] = useState<string[]>([...DEFAULT_DIMENSIONS]);
-  const [providerPreference, setProviderPreference] = useState<ProviderType>('mock');
-
-  const handleAddCompetitor = () => {
-    if (competitors.length < 3) {
-      setCompetitors([...competitors, { name: '', url: '' }]);
-    }
-  };
-
-  const handleRemoveCompetitor = (index: number) => {
-    if (competitors.length > 2) {
-      setCompetitors(competitors.filter((_, i) => i !== index));
-    }
-  };
 
   const handleCompetitorChange = (index: number, field: 'name' | 'url', val: string) => {
-    const updated = [...competitors];
-    updated[index][field] = val;
-    setCompetitors(updated);
+    setCompetitors(competitors.map((c, i) => (i === index ? { ...c, [field]: val } : c)));
   };
 
   const toggleDimension = (dim: string) => {
     if (dimensions.includes(dim)) {
-      if (dimensions.length > 1) {
-        setDimensions(dimensions.filter((d) => d !== dim));
-      }
+      if (dimensions.length > 1) setDimensions(dimensions.filter((d) => d !== dim));
     } else {
-      setDimensions([...dimensions, dim]);
-    }
-  };
-
-  const loadPreset = (presetType: 'code-review' | 'video-messaging') => {
-    if (presetType === 'code-review') {
-      setCategory('AI Code Review Agents');
-      setObjective(
-        'Compare pricing models, onboarding friction, and VCS integrations to identify gaps for mid-market teams'
-      );
-      setCompetitors([
-        { name: 'PrismReview', url: 'https://prismreview.fictional.test' },
-        { name: 'CodeSnip AI', url: 'https://codesnip.fictional.test' },
-        { name: 'DevLens', url: 'https://devlens.fictional.test' },
-      ]);
-      setDimensions([...DEFAULT_DIMENSIONS]);
-      setProviderPreference('mock');
-    } else {
-      setCategory('Async Video Messaging');
-      setObjective('Identify team pricing thresholds and developer tool integrations');
-      setCompetitors([
-        { name: 'LoomStream', url: 'https://loomstream.fictional.test' },
-        { name: 'VibeClip', url: 'https://vibeclip.fictional.test' },
-      ]);
-      setDimensions(['audience', 'positioning', 'pricing signals', 'integrations']);
-      setProviderPreference('mock');
+      setDimensions(DEFAULT_DIMENSIONS.filter((d) => d === dim || dimensions.includes(d)));
     }
   };
 
@@ -85,236 +60,198 @@ export const StepSetup: React.FC<StepSetupProps> = ({ onStartRun, isLoading, err
     onStartRun({
       category: category.trim(),
       objective: objective.trim(),
-      competitors: competitors.map((c) => ({
-        name: c.name.trim(),
-        url: c.url?.trim() || undefined,
-      })),
+      competitors: competitors.map((c) => {
+        let url = c.url?.trim() || undefined;
+        if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
+        return { name: c.name.trim(), url };
+      }),
       dimensions,
-      providerPreference,
+      providerPreference: 'live',
     });
   };
 
   return (
-    <div className="max-w-4xl mx-auto py-8 px-4">
-      {/* Banner */}
-      <div className="mb-8 p-6 rounded-2xl bg-gradient-to-r from-slate-900 via-slate-900 to-emerald-950/40 border border-slate-800 shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-medium mb-3">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Step 1 of 5: Research Scope & Competitors</span>
-            </div>
-            <h1 className="text-2xl font-bold text-white tracking-tight">
-              Define Competitor Research Scope
-            </h1>
-            <p className="text-sm text-slate-400 mt-1 max-w-xl">
-              Enter your target category, research goal, and 2 to 3 competitor names. We anchor all claims to verifiable source cards with traceable citations.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => loadPreset('code-review')}
-              className="text-xs px-3 py-2 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 font-medium transition"
-            >
-              Load AI PR Reviewers Preset (PRD Demo)
-            </button>
-          </div>
+    <div className="mx-auto grid max-w-[1240px] grid-cols-1 gap-12 px-4 py-12 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:gap-16 lg:px-8 lg:py-20">
+      {/* Hero */}
+      <section className="animate-fade-up">
+        <div className="eyebrow mb-5 flex items-center gap-2">
+          <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+          Evidence-first competitor research
         </div>
-      </div>
+        <h1 className="font-serif text-5xl leading-[0.98] tracking-tight text-ink sm:text-6xl xl:text-7xl">
+          Dissect the competition.
+          <br />
+          <span className="italic text-accent">Cite everything.</span>
+        </h1>
+        <p className="mt-6 max-w-lg text-[17px] leading-relaxed text-sub">
+          Name two or three competitors. We search the web, read their public pages, and build a comparison
+          matrix where every cell points back to the exact sentence it came from.
+        </p>
 
-      {error && (
-        <div className="mb-6 p-4 rounded-xl bg-rose-950/60 border border-rose-800/80 text-rose-300 text-sm flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 shrink-0 text-rose-400 mt-0.5" />
-          <div>
-            <div className="font-semibold">Validation Error</div>
-            <div>{error}</div>
-          </div>
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Category & Objective */}
-        <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-6 space-y-4">
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
-              Market Category <span className="text-emerald-400">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              placeholder="e.g. AI Code Review Agents, Developer Analytics, Note Taking"
-              className="w-full px-4 py-2.5 bg-slate-950 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-emerald-500 transition"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
-              Research Objective <span className="text-emerald-400">*</span>
-            </label>
-            <textarea
-              required
-              rows={2}
-              value={objective}
-              onChange={(e) => setObjective(e.target.value)}
-              placeholder="e.g. Compare pricing models, onboarding friction, and integrations to identify product opportunities"
-              className="w-full px-4 py-2.5 bg-slate-950 border border-slate-700 rounded-lg text-sm text-white focus:outline-none focus:border-emerald-500 transition"
-            />
-          </div>
-        </div>
-
-        {/* Competitors (2 to 3) */}
-        <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-6">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
-                Competitors (2 to 3) <span className="text-emerald-400">*</span>
-              </label>
-              <p className="text-xs text-slate-400">
-                Provide competitor names and optional public URLs (safe HTTP/HTTPS only).
-              </p>
-            </div>
-            {competitors.length < 3 && (
-              <button
-                type="button"
-                onClick={handleAddCompetitor}
-                className="flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add Competitor</span>
-              </button>
-            )}
-          </div>
-
-          <div className="space-y-3">
-            {competitors.map((comp, idx) => (
-              <div
-                key={idx}
-                className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-3 bg-slate-950/70 border border-slate-800 rounded-lg"
-              >
-                <div className="flex items-center gap-2 shrink-0 text-xs font-mono text-slate-400 w-24">
-                  <span className="w-5 h-5 rounded-full bg-slate-800 flex items-center justify-center text-[10px] text-white">
-                    {idx + 1}
-                  </span>
-                  <span>Comp {idx + 1}</span>
+        <div className="mt-10 space-y-6 border-t border-line pt-8">
+          {PRINCIPLES.map(({ icon: Icon, title, body }, i) => (
+            <div key={title} className="flex gap-4">
+              <span className="font-mono text-[11px] text-faint pt-1">{String(i + 1).padStart(2, '0')}</span>
+              <div>
+                <div className="flex items-center gap-2 font-medium text-ink">
+                  <Icon className="h-4 w-4 text-accent" />
+                  {title}
                 </div>
-
-                <input
-                  type="text"
-                  required
-                  placeholder="Competitor Name (e.g. PrismReview)"
-                  value={comp.name}
-                  onChange={(e) => handleCompetitorChange(idx, 'name', e.target.value)}
-                  className="flex-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded text-sm text-white focus:outline-none focus:border-emerald-500"
-                />
-
-                <div className="flex-1 flex items-center relative">
-                  <Globe className="w-3.5 h-3.5 absolute left-3 text-slate-500" />
-                  <input
-                    type="url"
-                    placeholder="https://example.fictional.test"
-                    value={comp.url || ''}
-                    onChange={(e) => handleCompetitorChange(idx, 'url', e.target.value)}
-                    className="w-full pl-8 pr-3 py-1.5 bg-slate-900 border border-slate-700 rounded text-sm text-white focus:outline-none focus:border-emerald-500 font-mono text-xs"
-                  />
-                </div>
-
-                {competitors.length > 2 && (
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveCompetitor(idx)}
-                    className="p-1.5 text-slate-400 hover:text-rose-400 rounded hover:bg-rose-950/30 transition shrink-0"
-                    title="Remove competitor"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                )}
+                <p className="mt-1 max-w-md text-sm leading-relaxed text-sub">{body}</p>
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
+      </section>
 
-        {/* Dimensions */}
-        <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-6">
-          <div className="flex items-center gap-2 mb-3">
-            <Layers className="w-4 h-4 text-emerald-400" />
-            <label className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-              Comparison Dimensions ({dimensions.length} selected)
-            </label>
+      {/* Intake form */}
+      <section className="animate-fade-up [animation-delay:80ms]">
+        <form onSubmit={handleSubmit} className="rounded-3xl border border-line bg-surface p-6 shadow-lift sm:p-8">
+          <div className="mb-6 flex items-center justify-between">
+            <div>
+              <div className="eyebrow">New case</div>
+              <div className="mt-1 font-serif text-3xl text-ink">Case intake</div>
+            </div>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                aiConfigured === false ? 'border-warn/30 bg-warn/10 text-warn' : 'border-ok/30 bg-ok/10 text-ok'
+              }`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${aiConfigured === false ? 'bg-warn' : 'bg-ok'}`} />
+              {aiConfigured === false ? 'AI offline' : 'Live web research'}
+            </span>
           </div>
-          <div className="flex flex-wrap gap-2">
-            {DEFAULT_DIMENSIONS.map((dim) => {
-              const selected = dimensions.includes(dim);
-              return (
+
+          {error && (
+            <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-bad/30 bg-bad/10 p-3.5 text-sm text-ink">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-bad" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <div className="space-y-5">
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] font-medium text-ink">Market category</span>
+              <input
+                type="text"
+                required
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                placeholder="Project management software"
+                className="field"
+              />
+            </label>
+
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] font-medium text-ink">What do you want to learn?</span>
+              <textarea
+                required
+                rows={2}
+                value={objective}
+                onChange={(e) => setObjective(e.target.value)}
+                placeholder="Compare pricing and integrations to find openings for small product teams"
+                className="field resize-none"
+              />
+            </label>
+
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-[13px] font-medium text-ink">Competitors</span>
+                <span className="text-xs text-faint">{competitors.length} of 3 · website optional</span>
+              </div>
+              <div className="space-y-2">
+                {competitors.map((comp, idx) => (
+                  <div key={idx} className="group flex items-center gap-2">
+                    <span className="w-5 shrink-0 font-mono text-[11px] text-faint">{String(idx + 1).padStart(2, '0')}</span>
+                    <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-[1fr_1.15fr]">
+                      <input
+                        type="text"
+                        required
+                        placeholder={['Linear', 'Asana', 'ClickUp'][idx]}
+                        value={comp.name}
+                        onChange={(e) => handleCompetitorChange(idx, 'name', e.target.value)}
+                        className="field"
+                        aria-label={`Competitor ${idx + 1} name`}
+                      />
+                      <input
+                        type="text"
+                        inputMode="url"
+                        placeholder="website.com"
+                        value={comp.url || ''}
+                        onChange={(e) => handleCompetitorChange(idx, 'url', e.target.value)}
+                        className="field font-mono text-[13px]"
+                        aria-label={`Competitor ${idx + 1} website`}
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCompetitors(competitors.filter((_, i) => i !== idx))}
+                      disabled={competitors.length <= 2}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-faint transition hover:bg-bad/10 hover:text-bad disabled:invisible cursor-pointer"
+                      aria-label="Remove competitor"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              {competitors.length < 3 && (
                 <button
                   type="button"
-                  key={dim}
-                  onClick={() => toggleDimension(dim)}
-                  className={`text-xs px-3 py-1.5 rounded-lg border font-medium transition capitalize ${
-                    selected
-                      ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm'
-                      : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700'
-                  }`}
+                  onClick={() => setCompetitors([...competitors, { name: '', url: '' }])}
+                  className="mt-2 ml-7 inline-flex items-center gap-1.5 text-[13px] font-medium text-sub transition hover:text-accent cursor-pointer"
                 >
-                  {dim} {selected && '✓'}
+                  <Plus className="h-3.5 w-3.5" />
+                  Add a third competitor
                 </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Provider Mode Selection */}
-        <div className="bg-slate-900/90 border border-slate-800 rounded-xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">
-              Research Provider Mode
+              )}
             </div>
-            <p className="text-xs text-slate-400">
-              Mock provider uses deterministic fictional fixtures (offline, zero API keys required).
+
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <span className="text-[13px] font-medium text-ink">Compare on</span>
+                <span className="text-xs text-faint">{dimensions.length} dimensions</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {DEFAULT_DIMENSIONS.map((dim) => {
+                  const selected = dimensions.includes(dim);
+                  return (
+                    <button
+                      type="button"
+                      key={dim}
+                      onClick={() => toggleDimension(dim)}
+                      aria-pressed={selected}
+                      className={`rounded-full border px-3 py-1.5 text-[13px] capitalize transition cursor-pointer ${
+                        selected
+                          ? 'border-ink bg-ink text-bg'
+                          : 'border-line bg-raised text-sub hover:border-edge hover:text-ink'
+                      }`}
+                    >
+                      {dim}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {aiConfigured === false && (
+            <p className="mt-5 rounded-xl border border-warn/30 bg-warn/10 p-3 text-xs leading-relaxed text-ink">
+              GROQ_API_KEY is not set, so web search is off. Add a website for every competitor and research will
+              read those pages directly.
             </p>
-          </div>
+          )}
 
-          <div className="flex items-center gap-2 p-1 bg-slate-950 border border-slate-800 rounded-lg">
-            <button
-              type="button"
-              onClick={() => setProviderPreference('mock')}
-              className={`text-xs px-3 py-1.5 rounded-md font-medium transition ${
-                providerPreference === 'mock'
-                  ? 'bg-emerald-600 text-white shadow'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Deterministic Mock
-            </button>
-            <button
-              type="button"
-              onClick={() => setProviderPreference('live')}
-              className={`text-xs px-3 py-1.5 rounded-md font-medium transition ${
-                providerPreference === 'live'
-                  ? 'bg-blue-600 text-white shadow'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              Live Search (API Key)
-            </button>
+          <div className="mt-7 flex flex-col-reverse items-stretch gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-xs text-faint">Next: review the research questions before anything runs.</span>
+            <Button type="submit" variant="primary" size="lg" disabled={isLoading}>
+              {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              {isLoading ? 'Opening case…' : 'Open case'}
+              {!isLoading && <ArrowRight className="h-4 w-4" />}
+            </Button>
           </div>
-        </div>
-
-        {/* Submit Button */}
-        <div className="flex justify-end pt-2">
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="flex items-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-lg shadow-emerald-900/30 transition disabled:opacity-50 cursor-pointer"
-          >
-            <span>{isLoading ? 'Creating Scope...' : 'Initialize & Propose Questions'}</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
-        </div>
-      </form>
+        </form>
+      </section>
     </div>
   );
 };

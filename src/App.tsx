@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { EvidenceRecord, ResearchQuestion, ResearchRun, ProviderType } from './types/index.js';
 import { Header } from './components/Header.js';
 import { StepSetup } from './components/StepSetup.js';
@@ -8,28 +8,35 @@ import { StepMatrix } from './components/StepMatrix.js';
 import { StepHypotheses } from './components/StepHypotheses.js';
 import { StepReport } from './components/StepReport.js';
 import { EvidenceModal } from './components/EvidenceModal.js';
-import { DemoGuideModal } from './components/DemoGuideModal.js';
-import {
-  Sparkles,
-  Layers,
-  Database,
-  Grid,
-  Lightbulb,
-  FileText,
-  AlertCircle,
-  Loader2,
-} from 'lucide-react';
+import { ResearchProgress } from './components/ResearchProgress.js';
+import { HistoryDrawer } from './components/HistoryDrawer.js';
+import { Monogram } from './components/ui.js';
+import { AlertCircle, Check, Lock, X } from 'lucide-react';
+
+type Tab = 'setup' | 'questions' | 'matrix' | 'evidence' | 'hypotheses' | 'report';
 
 export default function App() {
   const [run, setRun] = useState<ResearchRun | null>(null);
   const [proposedQuestions, setProposedQuestions] = useState<ResearchQuestion[]>([]);
-  const [activeTab, setActiveTab] = useState<
-    'setup' | 'questions' | 'evidence' | 'matrix' | 'hypotheses' | 'report'
-  >('setup');
+  const [activeTab, setActiveTab] = useState<Tab>('setup');
   const [selectedEvidence, setSelectedEvidence] = useState<EvidenceRecord | null>(null);
-  const [isDemoGuideOpen, setIsDemoGuideOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isResearching, setIsResearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const closeHistory = useCallback(() => setIsHistoryOpen(false), []);
+
+  useEffect(() => {
+    fetch('/api/config')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((cfg) => setAiConfigured(cfg ? Boolean(cfg.aiConfigured) : null))
+      .catch(() => setAiConfigured(null));
+  }, []);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [activeTab]);
 
   // 1. Initialize run and propose questions
   const handleStartRun = async (data: {
@@ -43,7 +50,6 @@ export default function App() {
     setError(null);
 
     try {
-      // Create run
       const res = await fetch('/api/research-runs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -51,16 +57,18 @@ export default function App() {
       });
 
       if (!res.ok) {
-        const errJson = await res.json();
-        throw new Error(errJson.error || errJson.message || 'Failed to initialize run');
+        const errJson = await res.json().catch(() => ({}));
+        const issues = Array.isArray(errJson.issues)
+          ? errJson.issues.map((i: { message: string }) => i.message).join(' ')
+          : '';
+        throw new Error(issues || errJson.error || 'Failed to create the research case');
       }
 
       const createdRun: ResearchRun = await res.json();
       setRun(createdRun);
 
-      // Fetch default proposed questions
       const qRes = await fetch(`/api/research-runs/${createdRun.id}/questions/defaults`);
-      if (!qRes.ok) throw new Error('Failed to fetch default research questions');
+      if (!qRes.ok) throw new Error('Failed to propose research questions');
       const qData = await qRes.json();
       setProposedQuestions(qData.questions);
 
@@ -79,7 +87,6 @@ export default function App() {
     setError(null);
 
     try {
-      // Save approved questions
       const qRes = await fetch(`/api/research-runs/${run.id}/questions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -87,58 +94,72 @@ export default function App() {
       });
 
       if (!qRes.ok) {
-        const errJson = await qRes.json();
+        const errJson = await qRes.json().catch(() => ({}));
         throw new Error(errJson.error || 'Failed to approve questions');
       }
 
       const updatedRun: ResearchRun = await qRes.json();
       setRun(updatedRun);
 
-      // Execute research pipeline
-      await executePipeline(updatedRun.id, false, false);
-      setActiveTab('matrix');
+      const ok = await executePipeline(updatedRun.id);
+      if (ok) setActiveTab('matrix');
     } catch (err: any) {
-      setError(err.message || 'Failed to execute research pipeline');
+      setError(err.message || 'Failed to execute research');
     } finally {
       setIsLoading(false);
     }
   };
 
-  const executePipeline = async (
-    runId: string,
-    simulateFailure: boolean,
-    injectUncitedClaim: boolean
-  ) => {
+  const executePipeline = async (runId: string): Promise<boolean> => {
     setIsLoading(true);
+    setIsResearching(true);
     setError(null);
 
     try {
       const execRes = await fetch(`/api/research-runs/${runId}/execute`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ simulateFailure, injectUncitedClaim }),
+        body: JSON.stringify({}),
       });
 
       if (!execRes.ok) {
-        const errJson = await execRes.json();
-        throw new Error(errJson.error || 'Pipeline execution failed');
+        const errJson = await execRes.json().catch(() => ({}));
+        throw new Error(errJson.error || 'Research execution failed');
       }
 
       const finalRun: ResearchRun = await execRes.json();
       setRun(finalRun);
+      if (finalRun.evidence.length === 0) {
+        setError(
+          'No public evidence could be retrieved for these competitors. Check the names or URLs and try again; source warnings are listed under Evidence.'
+        );
+      }
+      return true;
     } catch (err: any) {
       setError(err.message || 'Execution failed');
+      return false;
     } finally {
       setIsLoading(false);
+      setIsResearching(false);
     }
   };
 
+  // Reopen a saved case with its full matrix, evidence, hypotheses and report
+  const openCase = async (id: string) => {
+    if (isResearching) throw new Error('Wait for the current research to finish first.');
+    const res = await fetch(`/api/cases/${id}`);
+    if (!res.ok) throw new Error('Could not open this case');
+    const saved: ResearchRun = await res.json();
+    setRun(saved);
+    setProposedQuestions(saved.questions);
+    setSelectedEvidence(null);
+    setError(null);
+    setActiveTab(saved.observations.length > 0 ? 'matrix' : 'questions');
+  };
+
   const handleSelectEvidenceById = (id: string) => {
-    if (!run) return;
-    const found = run.evidence.find((e) => e.id === id);
-    if (found) {
-      setSelectedEvidence(found);
-    }
+    const found = run?.evidence.find((e) => e.id === id);
+    if (found) setSelectedEvidence(found);
   };
 
   const resetAll = () => {
@@ -148,185 +169,152 @@ export default function App() {
     setError(null);
   };
 
-  const navItems = [
-    { id: 'setup', label: '1. Scope & Setup', icon: Sparkles, enabled: true },
-    {
-      id: 'questions',
-      label: '2. Research Questions',
-      icon: Layers,
-      enabled: Boolean(run),
-    },
-    {
-      id: 'matrix',
-      label: '3. Comparison Matrix',
-      icon: Grid,
-      enabled: Boolean(run && run.observations.length > 0),
-    },
-    {
-      id: 'evidence',
-      label: `4. Evidence Cards (${run?.evidence.length || 0})`,
-      icon: Database,
-      enabled: Boolean(run && run.evidence.length > 0),
-    },
-    {
-      id: 'hypotheses',
-      label: `5. Opportunities (${run?.hypotheses.length || 0})`,
-      icon: Lightbulb,
-      enabled: Boolean(run && run.hypotheses.length > 0),
-    },
-    {
-      id: 'report',
-      label: '6. Report Brief',
-      icon: FileText,
-      enabled: Boolean(run && run.observations.length > 0),
-    },
+  const researched = Boolean(run && run.observations.length > 0);
+  const navItems: Array<{ id: Tab; label: string; count?: number; enabled: boolean; done: boolean }> = [
+    { id: 'setup', label: 'Scope', enabled: !run, done: Boolean(run) },
+    { id: 'questions', label: 'Questions', count: run?.questions.length || proposedQuestions.length, enabled: Boolean(run), done: researched },
+    { id: 'matrix', label: 'Matrix', enabled: researched, done: false },
+    { id: 'evidence', label: 'Evidence', count: run?.evidence.length, enabled: Boolean(run && run.evidence.length > 0), done: false },
+    { id: 'hypotheses', label: 'Hypotheses', count: run?.hypotheses.length, enabled: Boolean(run && run.hypotheses.length > 0), done: false },
+    { id: 'report', label: 'Report', enabled: researched, done: false },
   ];
 
-  return (
-    <div className="min-h-screen flex flex-col bg-slate-950 text-slate-100">
-      <Header
-        run={run}
-        onOpenDemoGuide={() => setIsDemoGuideOpen(true)}
-        onReset={resetAll}
-      />
+  const errorBanner = error && activeTab !== 'setup' && (
+    <div className="mb-6 flex items-start gap-3 rounded-xl border border-bad/30 bg-bad/10 p-4 text-sm text-ink animate-fade-up">
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-bad" />
+      <span className="flex-1">{error}</span>
+      <button onClick={() => setError(null)} className="text-sub hover:text-ink cursor-pointer" aria-label="Dismiss">
+        <X className="h-4 w-4" />
+      </button>
+    </div>
+  );
 
-      {/* Sub-navigation tabs */}
-      {run && (
-        <div className="border-b border-slate-800 bg-slate-900/40 backdrop-blur sticky top-16 z-30">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-1 overflow-x-auto py-2">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  disabled={!item.enabled}
-                  onClick={() => setActiveTab(item.id as any)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition cursor-pointer ${
-                    isActive
-                      ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30'
-                      : item.enabled
-                      ? 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                      : 'text-slate-600 cursor-not-allowed'
-                  }`}
-                >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
+  const content = (
+    <>
+      {isResearching && run ? (
+        <ResearchProgress run={run} />
+      ) : (
+        <>
+          {errorBanner}
+          {activeTab === 'questions' && run && (
+            <StepQuestions
+              key={run.id}
+              run={run}
+              initialQuestions={proposedQuestions}
+              onApproveQuestions={handleApproveQuestions}
+              isLoading={isLoading}
+            />
+          )}
+          {activeTab === 'matrix' && run && (
+            <StepMatrix
+              run={run}
+              onSelectEvidenceById={handleSelectEvidenceById}
+              onRerunResearch={() => executePipeline(run.id)}
+              onOpenTab={(tab) => setActiveTab(tab)}
+              isExecuting={isLoading}
+            />
+          )}
+          {activeTab === 'evidence' && run && (
+            <StepEvidence run={run} onSelectEvidence={(ev) => setSelectedEvidence(ev)} />
+          )}
+          {activeTab === 'hypotheses' && run && (
+            <StepHypotheses run={run} onSelectEvidenceById={handleSelectEvidenceById} />
+          )}
+          {activeTab === 'report' && run && <StepReport run={run} />}
+        </>
+      )}
+    </>
+  );
+
+  return (
+    <div className="grain flex min-h-screen flex-col">
+      <Header run={run} onReset={resetAll} onOpenHistory={() => setIsHistoryOpen(true)} />
+
+      {!run ? (
+        <main className="flex-1">
+          <StepSetup onStartRun={handleStartRun} isLoading={isLoading} error={error} aiConfigured={aiConfigured} />
+        </main>
+      ) : (
+        <div className="mx-auto grid w-full max-w-[1440px] flex-1 grid-cols-1 lg:grid-cols-[248px_minmax(0,1fr)]">
+          {/* Case file rail */}
+          <aside className="border-b border-line lg:border-b-0 lg:border-r">
+            <div className="lg:sticky lg:top-16 lg:p-6">
+              <div className="hidden lg:block">
+                <div className="eyebrow mb-2">Case file</div>
+                <div className="font-serif text-2xl leading-tight text-ink">{run.category}</div>
+                <div className="mt-4 space-y-2">
+                  {run.competitors.map((c, i) => (
+                    <div key={c.id} className="flex items-center gap-2 text-sm text-sub">
+                      <Monogram name={c.name} index={i} size="sm" />
+                      <span className="truncate">{c.name}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="my-6 h-px bg-line" />
+              </div>
+
+              <nav className="flex gap-1 overflow-x-auto px-4 py-2 sm:px-6 lg:flex-col lg:overflow-visible lg:p-0">
+                {navItems.map((item, i) => {
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      disabled={!item.enabled || isResearching}
+                      onClick={() => setActiveTab(item.id)}
+                      className={`group flex shrink-0 items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition cursor-pointer disabled:cursor-not-allowed ${
+                        isActive
+                          ? 'bg-ink/[0.06] text-ink'
+                          : item.enabled
+                          ? 'text-sub hover:bg-ink/[0.04] hover:text-ink'
+                          : 'text-faint/70'
+                      }`}
+                    >
+                      <span className={`font-mono text-[11px] ${isActive ? 'text-accent' : 'text-faint'}`}>
+                        {String(i + 1).padStart(2, '0')}
+                      </span>
+                      <span className="font-medium">{item.label}</span>
+                      <span className="ml-auto hidden items-center lg:flex">
+                        {item.done ? (
+                          <Check className="h-3.5 w-3.5 text-ok" />
+                        ) : !item.enabled ? (
+                          <Lock className="h-3 w-3 text-faint/60" />
+                        ) : item.count !== undefined ? (
+                          <span className="font-mono text-[11px] text-faint">{item.count}</span>
+                        ) : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </nav>
+
+              {researched && run.citationValidation && (
+                <div className="mt-6 hidden rounded-xl border border-line bg-surface p-4 lg:block">
+                  <div className="eyebrow mb-2">Citation integrity</div>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="font-serif text-3xl text-ink">
+                      {run.citationValidation.verifiedClaimsCount}/{run.citationValidation.totalClaimsCount}
+                    </span>
+                    <span className="text-xs text-sub">claims cited</span>
+                  </div>
+                  <div className={`mt-1 text-xs ${run.citationValidation.isValid ? 'text-ok' : 'text-bad'}`}>
+                    {run.citationValidation.isValid ? 'All citations resolve to evidence' : 'Some claims need attention'}
+                  </div>
+                </div>
+              )}
+            </div>
+          </aside>
+
+          <main className="min-w-0 px-4 py-8 sm:px-6 lg:px-10 lg:py-10">{content}</main>
         </div>
       )}
 
-      {/* Main Content Area */}
-      <main className="flex-1 pb-16">
-        {isLoading && (
-          <div className="max-w-xl mx-auto my-8 p-4 bg-slate-900/80 border border-slate-800 rounded-xl flex items-center justify-center gap-3 text-emerald-400 text-sm shadow-xl animate-pulse">
-            <Loader2 className="w-5 h-5 animate-spin" />
-            <span>Processing research pipeline & validating citations...</span>
-          </div>
-        )}
+      <HistoryDrawer isOpen={isHistoryOpen} activeRunId={run?.id} onClose={closeHistory} onOpenCase={openCase} />
 
-        {error && (
-          <div className="max-w-4xl mx-auto my-4 p-4 rounded-xl bg-rose-950/60 border border-rose-800/80 text-rose-300 text-xs flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-              <span>{error}</span>
-            </div>
-            <button
-              onClick={() => setError(null)}
-              className="text-slate-400 hover:text-white text-xs underline"
-            >
-              Dismiss
-            </button>
-          </div>
-        )}
-
-        {activeTab === 'setup' && (
-          <StepSetup
-            onStartRun={handleStartRun}
-            isLoading={isLoading}
-            error={error}
-          />
-        )}
-
-        {activeTab === 'questions' && run && (
-          <StepQuestions
-            run={run}
-            initialQuestions={proposedQuestions}
-            onApproveQuestions={handleApproveQuestions}
-            isLoading={isLoading}
-            error={error}
-          />
-        )}
-
-        {activeTab === 'matrix' && run && (
-          <StepMatrix
-            run={run}
-            onSelectEvidenceById={handleSelectEvidenceById}
-            onSimulateFailure={() => executePipeline(run.id, true, false)}
-            onInjectUncitedClaim={() => executePipeline(run.id, false, true)}
-            onRunResearchClean={() => executePipeline(run.id, false, false)}
-            isExecuting={isLoading}
-          />
-        )}
-
-        {activeTab === 'evidence' && run && (
-          <StepEvidence
-            run={run}
-            onSelectEvidence={(ev) => setSelectedEvidence(ev)}
-          />
-        )}
-
-        {activeTab === 'hypotheses' && run && (
-          <StepHypotheses
-            run={run}
-            onSelectEvidenceById={handleSelectEvidenceById}
-          />
-        )}
-
-        {activeTab === 'report' && run && <StepReport run={run} />}
-      </main>
-
-      {/* Evidence Provenance Modal */}
       <EvidenceModal
         evidence={selectedEvidence}
+        competitorName={run?.competitors.find((c) => c.id === selectedEvidence?.competitorId)?.name}
         onClose={() => setSelectedEvidence(null)}
-      />
-
-      {/* Loom Demo Assistant Checklist Modal */}
-      <DemoGuideModal
-        isOpen={isDemoGuideOpen}
-        onClose={() => setIsDemoGuideOpen(false)}
-        onLoadPreset={() => {
-          handleStartRun({
-            category: 'AI Code Review Agents',
-            objective:
-              'Compare pricing models, onboarding friction, and VCS integrations to identify gaps for mid-market teams',
-            competitors: [
-              { name: 'PrismReview', url: 'https://prismreview.fictional.test' },
-              { name: 'CodeSnip AI', url: 'https://codesnip.fictional.test' },
-              { name: 'DevLens', url: 'https://devlens.fictional.test' },
-            ],
-            dimensions: [
-              'audience',
-              'positioning',
-              'features',
-              'pricing signals',
-              'onboarding',
-              'integrations',
-              'differentiators',
-            ],
-            providerPreference: 'mock',
-          });
-        }}
-        onSimulateFailure={() => {
-          if (run) executePipeline(run.id, true, false);
-        }}
-        onInjectUncitedClaim={() => {
-          if (run) executePipeline(run.id, false, true);
-        }}
       />
     </div>
   );

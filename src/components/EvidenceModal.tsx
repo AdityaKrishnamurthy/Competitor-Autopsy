@@ -1,68 +1,93 @@
-import React from 'react';
-import { X, ExternalLink, Calendar, Tag, Server, CheckCircle2 } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { X, ArrowUpRight, ShieldCheck } from 'lucide-react';
 import { EvidenceRecord } from '../types/index.js';
+import { SOURCE_TYPE_LABEL, Tag, hostOf, shortId } from './ui.js';
 
 interface EvidenceModalProps {
   evidence: EvidenceRecord | null;
+  competitorName?: string;
   onClose: () => void;
 }
 
-export const EvidenceModal: React.FC<EvidenceModalProps> = ({ evidence, onClose }) => {
+/** Slide-over drawer showing an evidence excerpt and its provenance. */
+export const EvidenceModal: React.FC<EvidenceModalProps> = ({ evidence, competitorName, onClose }) => {
+  useEffect(() => {
+    if (!evidence) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [evidence, onClose]);
+
   if (!evidence) return null;
 
+  const rows = [
+    { label: 'Competitor', value: competitorName || evidence.competitorId },
+    { label: 'Source type', value: SOURCE_TYPE_LABEL[evidence.sourceType] || evidence.sourceType },
+    { label: 'Retrieved', value: new Date(evidence.retrievedAt).toLocaleString() },
+    { label: 'Evidence ID', value: evidence.id, mono: true },
+  ];
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="bg-slate-900 border border-slate-700/80 rounded-xl max-w-xl w-full p-6 shadow-2xl relative">
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition"
-        >
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="flex items-center gap-2 mb-2">
-          <span className="font-mono text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold">
-            {evidence.id}
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={`Evidence ${evidence.id}`}>
+      <div className="absolute inset-0 bg-bg/70 backdrop-blur-sm animate-fade-up" onClick={onClose} />
+      <aside className="absolute inset-y-0 right-0 flex w-full max-w-lg flex-col border-l border-line bg-surface shadow-lift animate-slide-in">
+        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+          <span className="font-mono text-xs text-faint">
+            EXHIBIT <span className="text-accent">{shortId(evidence.id).padStart(2, '0')}</span>
           </span>
-          <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono capitalize">
-            {evidence.sourceType.replace('_', ' ')}
-          </span>
-          <span className="text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-mono uppercase">
-            {evidence.provider}
-          </span>
+          <button
+            onClick={onClose}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-sub transition hover:bg-ink/5 hover:text-ink cursor-pointer"
+            aria-label="Close"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
-        <h3 className="text-base font-semibold text-white mb-2 leading-snug">
-          {evidence.sourceTitle}
-        </h3>
+        <div className="flex-1 overflow-y-auto px-6 py-8">
+          {evidence.dimensions && evidence.dimensions.length > 0 && (
+            <div className="mb-4 flex flex-wrap gap-1">
+              {evidence.dimensions.map((d) => (
+                <Tag key={d} tone="accent" className="normal-case">
+                  {d}
+                </Tag>
+              ))}
+            </div>
+          )}
 
-        <div className="flex items-center gap-1 text-xs text-emerald-400 mb-4 hover:underline break-all">
-          <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-          <a href={evidence.sourceUrl} target="_blank" rel="noopener noreferrer">
-            {evidence.sourceUrl}
+          <blockquote className="border-l-2 border-accent pl-5 font-serif text-2xl leading-snug text-ink">
+            “{evidence.excerpt}”
+          </blockquote>
+
+          <div className="mt-6 flex items-center gap-2 text-xs text-ok">
+            <ShieldCheck className="h-4 w-4" />
+            Matched word for word against the retrieved page text
+          </div>
+
+          <a
+            href={evidence.sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-8 flex items-center gap-3 rounded-xl border border-line bg-raised p-4 transition hover:border-accent/50 group"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-sm font-medium text-ink">{evidence.sourceTitle}</div>
+              <div className="truncate font-mono text-[11px] text-faint">{evidence.sourceUrl}</div>
+            </div>
+            <ArrowUpRight className="h-4 w-4 shrink-0 text-sub transition group-hover:text-accent" />
           </a>
-        </div>
 
-        <div className="bg-slate-950/70 border border-slate-800 rounded-lg p-4 mb-4">
-          <div className="text-[11px] font-mono text-slate-400 uppercase tracking-wider mb-1">
-            Exact Unaltered Excerpt:
-          </div>
-          <p className="text-sm text-slate-200 leading-relaxed italic font-serif">
-            "{evidence.excerpt}"
-          </p>
+          <dl className="mt-8 divide-y divide-line border-y border-line">
+            {rows.map((r) => (
+              <div key={r.label} className="flex items-center justify-between gap-4 py-3 text-sm">
+                <dt className="text-sub">{r.label}</dt>
+                <dd className={`truncate text-right text-ink ${r.mono ? 'font-mono text-xs' : ''}`}>{r.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-4 font-mono text-[11px] text-faint">{hostOf(evidence.sourceUrl)} · page content is untrusted data</p>
         </div>
-
-        <div className="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-800">
-          <div className="flex items-center gap-1.5">
-            <Calendar className="w-3.5 h-3.5" />
-            <span>Retrieved: {new Date(evidence.retrievedAt).toLocaleString()}</span>
-          </div>
-          <div className="flex items-center gap-1 text-emerald-400">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Traceable Citation</span>
-          </div>
-        </div>
-      </div>
+      </aside>
     </div>
   );
 };

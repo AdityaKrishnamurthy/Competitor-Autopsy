@@ -1,60 +1,85 @@
-import React from 'react';
-import { ShieldCheck, Database, Play, AlertCircle, FileText, Info } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Sun, Moon, Plus, History } from 'lucide-react';
 import { ResearchRun } from '../types/index.js';
+import { Button } from './ui.js';
 
 interface HeaderProps {
   run: ResearchRun | null;
-  onOpenDemoGuide: () => void;
   onReset: () => void;
+  onOpenHistory: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ run, onOpenDemoGuide, onReset }) => {
+type Theme = 'light' | 'dark';
+
+function currentTheme(): Theme {
+  return document.documentElement.classList.contains('light') ? 'light' : 'dark';
+}
+
+export const Logo: React.FC = () => (
+  <div className="flex items-center gap-2.5">
+    <svg viewBox="0 0 64 64" className="h-7 w-7" aria-hidden="true">
+      <rect width="64" height="64" rx="16" className="fill-ink" />
+      <path d="M15 47 45 17" className="stroke-accent" strokeWidth="6" strokeLinecap="round" />
+      <path d="M45 17c3-3 8-3 8 1s-4 7-8 7" className="fill-accent" />
+      <circle cx="20" cy="22" r="4" className="fill-bg" />
+      <circle cx="44" cy="44" r="4" className="fill-bg" />
+    </svg>
+    <span className="font-serif text-[22px] leading-none tracking-tight text-ink">
+      Competitor{' '}<span className="italic text-accent">Autopsy</span>
+    </span>
+  </div>
+);
+
+export const Header: React.FC<HeaderProps> = ({ run, onReset, onOpenHistory }) => {
+  const [theme, setTheme] = useState<Theme>(currentTheme);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('light', theme === 'light');
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', theme === 'light' ? '#f4f1ea' : '#0e0d0c');
+    try {
+      localStorage.setItem('ca-theme', theme);
+    } catch {
+      // Storage may be unavailable (private mode); the theme still applies for this session
+    }
+  }, [theme]);
+
+  const nextTheme = theme === 'light' ? 'dark' : 'light';
+
   return (
-    <header className="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-base tracking-tight text-white">Competitor Autopsy</span>
-              <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-800/50">
-                Evidence-First
-              </span>
-            </div>
-            <p className="text-xs text-slate-400">Verifiable competitor intelligence & opportunity hypotheses</p>
-          </div>
-        </div>
+    <header className="sticky top-0 z-40 border-b border-line bg-bg/80 backdrop-blur-xl">
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <button type="button" onClick={onReset} className="cursor-pointer" aria-label="Competitor Autopsy home">
+          <Logo />
+        </button>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {run && (
-            <div className="hidden md:flex items-center gap-2 bg-slate-800/80 border border-slate-700/60 rounded-lg px-3 py-1.5 text-xs">
-              <span className="text-slate-400">Provider:</span>
-              <span className="font-mono text-emerald-400 font-medium uppercase">{run.provider}</span>
-              <span className="text-slate-600">|</span>
-              <span className="text-slate-400">Status:</span>
-              <span className="font-mono text-blue-400 font-medium capitalize">{run.status.replace('_', ' ')}</span>
-            </div>
+            <Button variant="secondary" size="sm" onClick={onReset}>
+              <Plus className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">New case</span>
+            </Button>
           )}
-
           <button
-            onClick={onOpenDemoGuide}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 transition-all"
-            title="Loom 5-minute demo script checklist"
+            type="button"
+            onClick={onOpenHistory}
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-line bg-raised px-2.5 text-sub shadow-soft transition hover:text-ink cursor-pointer"
+            title="Past cases"
+            aria-label="Past cases"
           >
-            <Info className="w-3.5 h-3.5" />
-            <span>Loom Demo Guide</span>
+            <History className="h-4 w-4" />
+            <span className="hidden text-xs font-medium sm:inline">History</span>
           </button>
-
-          {run && (
-            <button
-              onClick={onReset}
-              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-all"
-            >
-              New Run
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setTheme(nextTheme)}
+            className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-raised text-sub shadow-soft transition hover:text-ink cursor-pointer"
+            title={`Switch to ${nextTheme} mode`}
+            aria-label={`Switch to ${nextTheme} mode`}
+          >
+            {theme === 'light' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+          </button>
         </div>
       </div>
     </header>

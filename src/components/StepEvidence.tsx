@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { EvidenceRecord, ResearchRun, SourceType } from '../types/index.js';
-import { Search, ExternalLink, Calendar, AlertTriangle, ShieldCheck, Database, Filter } from 'lucide-react';
+import { Search, AlertTriangle, ChevronDown } from 'lucide-react';
 import { EvidenceNormalizer } from '../core/EvidenceNormalizer.js';
+import { Monogram, SOURCE_TYPE_LABEL, SectionHeader, Tag, hostOf, shortId } from './ui.js';
 
 interface StepEvidenceProps {
   run: ResearchRun;
@@ -12,6 +13,7 @@ export const StepEvidence: React.FC<StepEvidenceProps> = ({ run, onSelectEvidenc
   const [selectedCompId, setSelectedCompId] = useState<string>('all');
   const [selectedType, setSelectedType] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [showFailures, setShowFailures] = useState(false);
 
   const filteredEvidence = EvidenceNormalizer.filterEvidence(run.evidence, {
     competitorId: selectedCompId === 'all' ? undefined : selectedCompId,
@@ -19,152 +21,133 @@ export const StepEvidence: React.FC<StepEvidenceProps> = ({ run, onSelectEvidenc
     searchQuery: searchQuery.trim() || undefined,
   });
 
-  const getCompetitorName = (id: string) => {
-    return run.competitors.find((c) => c.id === id)?.name || id;
-  };
+  const compIndex = (id: string) => run.competitors.findIndex((c) => c.id === id);
+  const compName = (id: string) => run.competitors.find((c) => c.id === id)?.name || id;
+  const presentTypes = Array.from(new Set(run.evidence.map((e) => e.sourceType)));
 
   return (
-    <div className="max-w-6xl mx-auto py-8 px-4">
-      {/* Header */}
-      <div className="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-medium mb-2">
-            <Database className="w-3.5 h-3.5" />
-            <span>Normalized Evidence Cards ({run.evidence.length} Total Records)</span>
-          </div>
-          <h1 className="text-2xl font-bold text-white tracking-tight">
-            Source Cards & Traceability Index
-          </h1>
-          <p className="text-xs text-slate-400">
-            Every material observation maps to one of these stable evidence IDs. Click any card for excerpt provenance.
-          </p>
-        </div>
+    <div>
+      <SectionHeader
+        index="04"
+        label="Evidence"
+        title={
+          <>
+            The <span className="italic">exhibits</span>
+          </>
+        }
+        description={`${run.evidence.length} excerpts, each copied word for word from a public page and checked against the source text.`}
+      />
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-mono px-2.5 py-1 rounded bg-slate-800 text-slate-300 border border-slate-700">
-            Provider: <strong className="text-emerald-400 uppercase">{run.provider}</strong>
-          </span>
-          <span className="text-xs font-mono px-2.5 py-1 rounded bg-slate-800 text-slate-300 border border-slate-700">
-            Deduplicated: <strong className="text-emerald-400">Safely merged</strong>
-          </span>
-        </div>
-      </div>
-
-      {/* Source Failures Alert if any */}
-      {run.sourceFailures && run.sourceFailures.length > 0 && (
-        <div className="mb-6 p-4 rounded-xl bg-amber-950/40 border border-amber-800/60 text-amber-300 text-xs space-y-2">
-          <div className="flex items-center gap-2 font-semibold text-amber-200">
-            <AlertTriangle className="w-4 h-4 text-amber-400" />
-            <span>Source Retrieval Warnings ({run.sourceFailures.length} partial failures)</span>
-          </div>
-          <p className="text-slate-300">
-            The research provider encountered timeouts/errors for the following sources. The workflow completed gracefully and all other gathered evidence was preserved.
-          </p>
-          <div className="divide-y divide-amber-900/40">
-            {run.sourceFailures.map((f, i) => (
-              <div key={i} className="py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-                <div>
-                  <span className="font-semibold text-white">{getCompetitorName(f.competitorId)}:</span>{' '}
-                  <span className="font-mono text-amber-400">{f.sourceUrl}</span>
-                </div>
-                <div className="text-amber-300/80 font-mono text-[11px]">{f.reason}</div>
-              </div>
-            ))}
-          </div>
+      {run.sourceFailures.length > 0 && (
+        <div className="mb-6 overflow-hidden rounded-2xl border border-warn/30 bg-warn/[0.07]">
+          <button
+            type="button"
+            onClick={() => setShowFailures(!showFailures)}
+            className="flex w-full items-center gap-2 px-5 py-3.5 text-left text-sm text-ink cursor-pointer"
+          >
+            <AlertTriangle className="h-4 w-4 text-warn" />
+            <span className="flex-1">
+              {run.sourceFailures.length} source{run.sourceFailures.length === 1 ? '' : 's'} could not be retrieved
+            </span>
+            <ChevronDown className={`h-4 w-4 text-sub transition ${showFailures ? 'rotate-180' : ''}`} />
+          </button>
+          {showFailures && (
+            <ul className="divide-y divide-warn/20 border-t border-warn/20 px-5 text-xs">
+              {run.sourceFailures.map((f, i) => (
+                <li key={i} className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                  <span>
+                    <span className="font-medium text-ink">{compName(f.competitorId)}</span>{' '}
+                    <span className="font-mono text-sub break-all">{f.sourceUrl}</span>
+                  </span>
+                  <span className="font-mono text-warn">{f.reason}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
 
-      {/* Filters Bar */}
-      <div className="mb-6 p-4 bg-slate-900/90 border border-slate-800 rounded-xl flex flex-wrap items-center gap-3">
-        <div className="flex-1 min-w-[200px] relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+      {/* Filters */}
+      <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
           <input
             type="text"
-            placeholder="Search titles, URLs, or excerpts..."
+            placeholder="Search excerpts, titles or URLs…"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-500"
+            className="field pl-10"
           />
         </div>
-
-        <div className="flex items-center gap-2">
-          <Filter className="w-3.5 h-3.5 text-slate-400" />
-          <select
-            value={selectedCompId}
-            onChange={(e) => setSelectedCompId(e.target.value)}
-            className="px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-500"
-          >
-            <option value="all">All Competitors</option>
-            {run.competitors.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={selectedType}
-            onChange={(e) => setSelectedType(e.target.value)}
-            className="px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-xs text-white focus:outline-none focus:border-emerald-500"
-          >
-            <option value="all">All Source Types</option>
-            <option value="official_site">Official Site</option>
-            <option value="pricing_page">Pricing Page</option>
-            <option value="docs">Docs / Guides</option>
-            <option value="review">Public Review</option>
-            <option value="other">Other</option>
-          </select>
+        <div className="flex gap-1 overflow-x-auto rounded-xl border border-line bg-surface p-1">
+          {[{ id: 'all', name: 'All' }, ...run.competitors].map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => setSelectedCompId(c.id)}
+              className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-[13px] transition cursor-pointer ${
+                selectedCompId === c.id ? 'bg-ink text-bg' : 'text-sub hover:text-ink'
+              }`}
+            >
+              {c.name}
+            </button>
+          ))}
         </div>
+        <select
+          value={selectedType}
+          onChange={(e) => setSelectedType(e.target.value)}
+          className="field lg:w-44"
+          aria-label="Source type"
+        >
+          <option value="all">All source types</option>
+          {presentTypes.map((t) => (
+            <option key={t} value={t}>
+              {SOURCE_TYPE_LABEL[t] || t}
+            </option>
+          ))}
+        </select>
       </div>
 
-      {/* Evidence Cards Grid */}
       {filteredEvidence.length === 0 ? (
-        <div className="p-12 text-center bg-slate-900/40 border border-slate-800 rounded-xl text-slate-400 text-sm">
-          No evidence cards match the selected filters.
+        <div className="rounded-2xl border border-dashed border-edge p-16 text-center text-sm text-sub">
+          No exhibits match these filters.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="columns-1 gap-4 md:columns-2 xl:columns-3 [&>*]:mb-4">
           {filteredEvidence.map((ev) => (
-            <div
+            <button
               key={ev.id}
+              type="button"
               onClick={() => onSelectEvidence(ev)}
-              className="p-4 bg-slate-900/80 hover:bg-slate-900 border border-slate-800 hover:border-emerald-500/50 rounded-xl transition cursor-pointer flex flex-col justify-between shadow-sm group"
+              className="group block w-full break-inside-avoid rounded-2xl border border-line bg-surface p-5 text-left shadow-soft transition hover:-translate-y-0.5 hover:border-edge hover:shadow-lift cursor-pointer"
             >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="font-mono text-xs px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-bold group-hover:bg-emerald-500/20 transition">
-                    {ev.id}
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 capitalize">
-                      {ev.sourceType.replace('_', ' ')}
-                    </span>
-                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 uppercase">
-                      {ev.provider}
-                    </span>
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] text-faint">
+                  EXHIBIT <span className="text-accent">{shortId(ev.id).padStart(2, '0')}</span>
+                </span>
+                <div className="flex gap-1">
+                  {ev.dimensions?.map((d) => (
+                    <Tag key={d} className="normal-case">
+                      {d}
+                    </Tag>
+                  ))}
+                </div>
+              </div>
+
+              <p className="border-l-2 border-accent/60 pl-3.5 font-serif text-lg leading-snug text-ink">
+                “{ev.excerpt}”
+              </p>
+
+              <div className="mt-5 flex items-center gap-2.5 border-t border-line pt-4">
+                <Monogram name={compName(ev.competitorId)} index={compIndex(ev.competitorId)} size="sm" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[13px] font-medium text-ink">{ev.sourceTitle}</div>
+                  <div className="truncate font-mono text-[11px] text-faint">
+                    {hostOf(ev.sourceUrl)} · {SOURCE_TYPE_LABEL[ev.sourceType] || ev.sourceType}
                   </div>
                 </div>
-
-                <div className="text-xs text-emerald-300 font-semibold mb-1">
-                  {getCompetitorName(ev.competitorId)}
-                </div>
-
-                <h3 className="text-sm font-semibold text-white line-clamp-2 mb-2 leading-snug">
-                  {ev.sourceTitle}
-                </h3>
-
-                <div className="p-2.5 rounded bg-slate-950/70 border border-slate-800/80 mb-3">
-                  <p className="text-xs text-slate-300 line-clamp-3 italic font-serif">
-                    "{ev.excerpt}"
-                  </p>
-                </div>
               </div>
-
-              <div className="flex items-center justify-between text-[11px] text-slate-500 pt-2 border-t border-slate-800/80">
-                <span className="truncate max-w-[180px] font-mono">{ev.sourceUrl}</span>
-                <span className="text-emerald-400 group-hover:underline">Inspect card →</span>
-              </div>
-            </div>
+            </button>
           ))}
         </div>
       )}
